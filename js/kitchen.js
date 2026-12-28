@@ -199,7 +199,7 @@ export class Kitchen {
     const ids = this.tabs[Math.min(this.tab, this.tabs.length - 1)].ids, n = ids.length, pad = 5, fit = q => Math.min(Math.min(150, (this.W - 18) / q) - 10, (R.h - 10) / Math.ceil(n / q) - 19), cols = [1, 2, 3, 4, 5, 6].filter(q => n / q <= 2).reduce((a, q) => fit(q) > fit(a) + .5 ? q : a), rows = Math.ceil(n / cols); this.box(4, R.y, this.W - 8, R.h - 1, 12, this.tabs.length > 1 ? C.red : '#4a2a20'); const cw = Math.min(150, (this.W - 8 - pad * 2) / cols), left = this.W / 2 - cw * cols / 2, ch = (R.h - pad * 2) / rows;
     ids.forEach((id, i) => {
       const x = left + (i % cols) * cw, y = R.y + pad + Math.floor(i / cols) * ch, z = this.pressed('tile' + id), cookable = id in COOKABLE, bl = id in D.BUILT; this.hit('tile' + id, x, y, cw, ch, () => this.do(cookable ? 'tapFood' : bl ? 'tapBuilt' : 'tapExtra', id));
-      this.box(x + 2, y + 2, cw - 4, ch - 4, 10, id in D.SPECIALS ? '#FFE0A0' : cookable ? '#F3D9CC' : C.paper, C.char, 2); const fz = Math.min(cw - 10, ch - 19, 84) * z; A.putFood(c, id, x + cw / 2, y + (ch - 13) / 2 + 1, fz, cookable ? { look: 0 } : {}); this.text(shortOf(id), x + cw / 2, y + ch - 11, 11.5, C.char, { max: cw - 9, weight: 700 });
+      this.box(x + 2, y + 2, cw - 4, ch - 4, 10, id in D.SPECIALS ? '#FFE0A0' : cookable ? '#F3D9CC' : C.paper, C.char, 2); const fz = Math.min(cw - 10, ch - 23, 84) * z; A.putFood(c, id, x + cw / 2, y + (ch - 15) / 2, fz, cookable ? { look: 0 } : {}); this.text(shortOf(id), x + cw / 2, y + ch - 11, 11.5, C.char, { max: cw - 9, weight: 700 });
     });
   }
   particles(dt) {
