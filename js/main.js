@@ -112,6 +112,7 @@ function emit(type, d) {
   if (type === 'cook') { if (d.state === 'perfect') snd.play('perfect'); if (d.state === 'charred') snd.play('char'); if (d.state === 'burnt') snd.play('burnt'); } else if (type === 'part') snd.play(d.full ? 'done' : 'add'); else if (S[type]) snd.play(S[type]);
   if (type === 'mistake') { toast(d.why + '. Star lost', 'bad', 2800, { rank: 3 }); if (navigator.vibrate && !calm()) try { navigator.vibrate(120); } catch { /* not supported */ } }
   if (type === 'missing') toast(d.why, 'hot', 2200, { rank: 2 });
+  if (type === 'arrive' && D.HELLOS[d.c.name] && !d.c.order.feast) { const l = D.HELLOS[d.c.name]; toast(`${d.c.name}: ${l[Math.floor(Math.random() * l.length)]}`, 'say', 2400, { who: { id: d.c.name } }); }
   if (type === 'regular') toast(`${D.REGULARS[d.id].name}: ${d.line}`, 'say', 2800, { who: { id: d.id } });
   if (type === 'change') { const n = shortOf(d.to), id = d.c.regular; toast(d.more ? `${D.REGULARS[id].name}: Ooh, and ${n}!` : `${D.REGULARS[id].name}: Make that ${n}, not ${shortOf(d.from)}`, 'say', 3200, { rank: 2, who: { id, mood: 'love' } }); }
   if (type === 'nope') toast(d.why); if (type === 'bin' && d.why) toast(d.why);

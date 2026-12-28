@@ -126,6 +126,9 @@ export const REGULARS = {
 // Looks for these names are in PEOPLE in js/art.js. A new name gets a look of its own automatically.
 export const CUSTOMERS = ['Zack', 'Jacob', 'Daniel', 'Dipak', 'Lina', 'Dilara', 'Starzi', 'Moses', 'Ricky', 'Jake', 'Jonah', 'Maxime', 'Griff', 'Zola', 'Anaya'];
 
+// A few guests say hello in their own way when they arrive.
+export const HELLOS = { Griff: ['Woof!', 'Sniff sniff... chicken?'], Zola: ['Woof woof!', 'Is that a bone?'], Anaya: ['Goo goo!', 'Ga ga... chippies!'] };
+
 // ---------------- LEVELS ----------------
 // time      seconds the doors stay open. Customers inside at the end still get served.
 // gap       seconds between arrivals (the next one also comes early if the counter is empty)
