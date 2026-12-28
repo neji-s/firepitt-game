@@ -227,8 +227,34 @@ export const bin = c => { solid(c, 'M20 30 L80 30 L73 90 C72 94 70 95 66 95 L34 
 
 // ---- customers: a bust in a 100x100 box, feet of the drawing at y=100 ----
 const SKINS = ['#F7D2B4', '#EDB98D', '#D69A66', '#B87343', '#8D5230', '#5F3520'], HAIRC = ['#1f1412', '#3A2016', '#6B3A1C', '#A85A24', '#D9A24A', '#8C8580'], TOPS = ['#E3173A', '#2E5A34', '#D6A13A', '#51203B', '#2F6F8F', '#FF6A1A', '#FBF4EA', '#33475B'];
-// the regulars always look the same
+// Named customers always look the same.
+// look(skin, hair, top, style, beard, glasses, collar). Styles: 0 swept, 1 short, 2 long, 3 cap, 4 curls, 5 afro, 6 headscarf, 7 bunches
+const look = (skin, hair, top, style, beard, specs, collar) => ({ skin, hair, top, style, beard, specs, collar });
 const PEOPLE = {
+  Zack: look('#EDB98D', '#1f1412', '#33475B', 0, 1, 0, 2),
+  Jacob: look('#F7D2B4', '#6B3A1C', '#2E5A34', 4, 0, 1, 0),
+  Daniel: look('#EDB98D', '#3A2016', '#E3173A', 1, 1, 0, 1),
+  Dipak: look('#B87343', '#1f1412', '#FF6A1A', 0, 1, 1, 2),
+  Lina: look('#D69A66', '#3A2016', '#D6A13A', 2, 0, 0, 0),
+  Dilara: look('#EDB98D', '#1f1412', '#51203B', 2, 0, 1, 2),
+  Amara: look('#5F3520', '#1f1412', '#FF6A1A', 5, 0, 0, 0),
+  Kofi: look('#5F3520', '#1f1412', '#D6A13A', 1, 0, 0, 1),
+  Priya: look('#B87343', '#1f1412', '#E3173A', 2, 0, 0, 2),
+  Marcus: look('#8D5230', '#1f1412', '#2F6F8F', 1, 1, 0, 0),
+  Yasmin: look('#D69A66', '#1f1412', '#33475B', 6, 0, 0, 2),
+  Tom: look('#F7D2B4', '#D9A24A', '#2F6F8F', 3, 0, 0, 1),
+  Chloe: look('#F7D2B4', '#D9A24A', '#E3173A', 7, 0, 0, 1),
+  Andre: look('#8D5230', '#1f1412', '#FBF4EA', 3, 1, 0, 0),
+  Mei: look('#F7D2B4', '#1f1412', '#2E5A34', 7, 0, 1, 2),
+  Elif: look('#EDB98D', '#6B3A1C', '#FBF4EA', 6, 0, 0, 1),
+  Sofia: look('#EDB98D', '#A85A24', '#2F6F8F', 2, 0, 0, 1),
+  Kwame: look('#5F3520', '#1f1412', '#2E5A34', 0, 1, 1, 2),
+  Hannah: look('#F7D2B4', '#A85A24', '#D6A13A', 4, 0, 0, 0),
+  Omar: look('#D69A66', '#1f1412', '#FBF4EA', 4, 1, 0, 1),
+  Grace: look('#8D5230', '#3A2016', '#51203B', 7, 0, 0, 0),
+  Luca: look('#EDB98D', '#3A2016', '#FF6A1A', 4, 0, 0, 1),
+  Nadia: look('#D69A66', '#1f1412', '#E3173A', 6, 0, 1, 0),
+  Theo: look('#F7D2B4', '#A85A24', '#51203B', 3, 0, 1, 2),
   gary: { skin: '#F7D2B4', hair: '#A85A24', top: '#2F6F8F', style: 1, beard: true, specs: false, collar: 2, extra: 'bib' },
   joan: { skin: '#8D5230', hair: '#8C8580', top: '#D6A13A', style: 5, beard: false, specs: false, collar: 0, extra: 'pearls' },
   rita: { skin: '#EDB98D', hair: '#1f1412', top: '#E3173A', style: 0, beard: false, specs: false, collar: 2, extra: 'headset' },
@@ -236,7 +262,7 @@ const PEOPLE = {
   mabel: { skin: '#D69A66', hair: '#8C8580', top: '#2E5A34', style: 4, beard: false, specs: true, collar: 1, extra: 'flower' },
 };
 export function customer(c, seed, mood = 'happy', { crown = false } = {}) {
-  const known = PEOPLE[seed]; if (known) seed = 7;
+  const known = PEOPLE[seed]; if (known) seed = 7; else if (typeof seed === 'string') seed = [...seed].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
   const R = seeded((Math.imul(seed + 11, 2654435761) >>> 0) % 2147483646 + 1); R(); R(); R(); const pk = a => a[Math.floor(R() * a.length)];
   const rnd = { skin: pk(SKINS), hair: pk(HAIRC), top: pk(TOPS), style: Math.floor(R() * 8) }; rnd.beard = rnd.style < 4 && rnd.style !== 2 && R() < .45; rnd.specs = R() < .28; rnd.collar = Math.floor(R() * 3);
   const { skin, hair, top, style, beard, specs, collar, extra } = known || rnd, dark = mix(skin, '#4a1c0c', .35);

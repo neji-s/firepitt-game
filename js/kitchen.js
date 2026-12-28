@@ -96,7 +96,7 @@ export class Kitchen {
       const come = Math.min(1, u.age / .35), out = u.state === 'out' ? Math.min(1, u.out / .9) : 0; let dy = (1 - ease(come)) * 90, dx = 0; if (u.shake > 0) { u.shake -= dt * 2; if (!this.calm) dx = Math.sin(this.t * 45) * 5 * Math.max(0, u.shake); }
       c.save(); c.globalAlpha = (out > .5 ? 2 - out * 2 : 1) * come; const size = Math.min(104, R.h - th + (boss ? 0 : 6)), bob = this.calm ? 0 : Math.sin(this.t * (u.mood === 'cross' ? 9 : 2.4) + i * 2) * (u.mood === 'cross' ? 1.4 : 2); if (out && u.mood === 'love') dy -= Math.sin(out * Math.PI * 2) * 8;
       const fy = ty - size / 2 + 26 + dy + bob;
-      if (boss) { A.putCustomer(c, u.look + 5, u.mood, cx - 74, fy + 6, size * .92); A.putCustomer(c, u.look + 9, u.mood, cx + 74, fy + 6, size * .92); A.putCustomer(c, u.look, u.mood, cx, fy, size, { crown: true }); } else A.putCustomer(c, u.look, u.mood, cx + dx, fy, size);
+      if (boss) { A.putCustomer(c, u.party[0], u.mood, cx - 74, fy + 6, size * .92); A.putCustomer(c, u.party[1], u.mood, cx + 74, fy + 6, size * .92); A.putCustomer(c, u.look, u.mood, cx, fy, size, { crown: true }); } else A.putCustomer(c, u.look, u.mood, cx + dx, fy, size);
       if (!out) this.ticket(u, cx - tw / 2 + dx, ty + dy * .4, tw, th, plate, big); c.restore();
       if (!out) this.hit('cust' + i, cx - cw / 2 + 1, R.y, cw - 2, R.h, () => this.do('serve', i));
     });
@@ -108,7 +108,7 @@ export class Kitchen {
     this.box(x + 9, y + 9, w - 18, 8, 4, '#DCC7B2'); this.box(x + 9, y + 9, Math.max(8, (w - 18) * f), 8, 4, f > .6 ? C.green : f > .3 ? '#E08A12' : C.red); this.box(x + 9, y + 9, w - 18, 8, 4, null, C.char, 1.6);
     const price = o.special ? 'Special' : '£' + o.price.toFixed(2);
     if (boss) {
-      const title = o.feast ? D.FEASTS[o.feast].name : `${D.REGULARS[u.regular].name}'s usual`; this.text(title, x + 12, y + 29, 18, C.red, { font: HAND, align: 'left' }); this.text(price, x + w - 12, y + 29, 17, C.char, { font: HAND, align: 'right' });
+      const title = o.feast ? `${D.FEASTS[o.feast].name}: ${u.name}, ${u.party[0]} & ${u.party[1]}` : `${D.REGULARS[u.regular].name}'s usual`; this.text(title, x + 12, y + 29, 18, C.red, { font: HAND, align: 'left', max: w - 92 }); this.text(price, x + w - 12, y + 29, 17, C.char, { font: HAND, align: 'right' });
       const G = o.items.map((it, i) => [it, i]).filter(e => e[0].kind === 'grill'), E = o.items.map((it, i) => [it, i]).filter(e => e[0].kind !== 'grill'), row = (h - 40) / 2, gw = Math.min(104, (w - 14) / G.length), ew = Math.min(62, (w - 14) / E.length), x0 = x + w / 2;
       G.forEach(([it, i], k) => { const px = x0 + (k - (G.length - 1) / 2) * gw, py = y + 38 + row / 2, z = Math.min(o.feast === 'bonfire' ? 46 : 52, row + 3); A.putFood(c, it.id, px - 13, py, z, { n: it.n, glazes: [] }); if (it.n) this.text('x' + it.n, px - 26, py + z * .4, 12, C.char, { font: HEAD, stroke: C.paper }); it.glazes.forEach((g, j) => A.putGlaze(c, g, px + 20, py + (it.glazes.length > 1 ? (j ? 11 : -11) : 0), it.glazes.length > 1 ? 23 : 30)); if (r.ticks[i]) this.tick(px - 2, py - 10, 9); });
       E.forEach(([it, i], k) => { const px = x0 + (k - (E.length - 1) / 2) * ew, py = y + 38 + row * 1.5; ring(i, px, py, 21); A.putFood(c, it.id, px, py, Math.min(41, row)); if (r.ticks[i]) this.tick(px + 11, py - 8, 8); });
@@ -125,10 +125,10 @@ export class Kitchen {
     if (ex.length) { const ez = 28 * Math.min(1.2, k), gap = Math.min(34, (w - 16) / ex.length), solo = ex.length === 1; ex.forEach((it, j) => { const px = solo ? x + 26 : x + w / 2 + (j - (ex.length - 1) / 2) * gap; ring(j + 1, px, ey, 16); A.putFood(c, it.id, px, ey, ez); if (r.ticks[j + 1]) this.tick(px + 9, ey + 6, 6.5); }); if (solo) this.text(shortOf(ex[0].id), x + 45, ey, 13, C.char, { align: 'left', max: w - 54, weight: 700 }); }
     else this.text(price, x + w / 2, ey, 14, C.dark, { font: HAND });
     c.restore();
-    if (u.regular) this.nameTag(D.REGULARS[u.regular].name, x, y);
+    this.nameTag(u.name, x, y, !!u.regular);
     if (ex.length || o.special || o.meal) { const l = o.meal && !u.regular ? 'Meal ' + price : price; c.font = `15px ${HEAD}`; const pw = c.measureText(l).width + 12; c.save(); c.translate(x + w - pw / 2 + 1, y - 7); c.rotate(.05); this.box(-pw / 2, -9.5, pw, 19, 5, o.special ? C.flame : C.red, C.char, 2); this.text(l, 0, 1, 15, o.special ? C.char : '#fff', { font: HEAD }); c.restore(); }
   }
-  nameTag(name, x, y) { const c = this.x; c.font = `16px ${HEAD}`; const w = c.measureText(name).width + 14; this.box(x - 1, y - 17, w, 20, 5, C.flame, C.char, 2); this.text(name, x - 1 + w / 2, y - 6, 16, C.char, { font: HEAD }); }
+  nameTag(name, x, y, regular) { const c = this.x; c.font = `16px ${HEAD}`; const w = c.measureText(name).width + 14; this.box(x - 1, y - 17, w, 20, 5, regular ? C.flame : C.paper, C.char, 2); this.text(name, x - 1 + w / 2, y - 6, 16, C.char, { font: HEAD }); }
   flame(x, y, w, h, ph, a = 1) {
     const c = this.x, sw = this.calm ? 0 : Math.sin(this.t * 5 + ph) * w * .18, hh = h * (this.calm ? 1 : .85 + .18 * Math.sin(this.t * 7 + ph * 2.1)); c.globalAlpha = a;
     for (const [k, col] of [[1, C.ember], [.68, C.flame], [.36, '#FFF0B8']]) { const W = w * k, H = hh * k; c.fillStyle = col; c.beginPath(); c.moveTo(x - W / 2, y); c.bezierCurveTo(x - W * .75, y - H * .45, x - W * .05, y - H * .5, x + sw * k, y - H); c.bezierCurveTo(x + W * .2, y - H * .6, x + W * .75, y - H * .4, x + W / 2, y); c.closePath(); c.fill(); } c.globalAlpha = 1;

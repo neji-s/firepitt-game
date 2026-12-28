@@ -4,7 +4,8 @@
 // ============================================================
 
 // Where the results screen sends hungry players. `menu` is used for dishes, `feasts` for feasts.
-export const LINKS = { site: 'https://firepitt.co.uk', menu: 'https://firepitt.co.uk/#menu', feasts: 'https://firepitt.co.uk/#feasts' };
+const ORDER = 'https://firepitt.flipdish.menu/order';
+export const LINKS = { site: ORDER, menu: ORDER, feasts: ORDER };
 
 // cook   = seconds until the food turns perfect
 // window = seconds it stays perfect before it chars
@@ -120,6 +121,10 @@ export const REGULARS = {
   mabel: { name: 'Mabel', about: 'Changes the order halfway through.', changes: 7, patience: 1.2, tip: 2,
     hello: ['I know exactly what I want', 'The usual. I think'], bye: ['Just what I wanted. I think', 'Ooh, should\'ve had the...'], huff: ['I\'ve changed my mind'] },
 };
+
+// Everyone else who drops in. Add or remove names freely (keep them short, and not the same as a regular).
+// Looks for these names are in PEOPLE in js/art.js. A new name gets a look of its own automatically.
+export const CUSTOMERS = ['Zack', 'Jacob', 'Daniel', 'Dipak', 'Lina', 'Dilara', 'Amara', 'Kofi', 'Priya', 'Marcus', 'Yasmin', 'Tom', 'Chloe', 'Andre', 'Mei', 'Elif', 'Sofia', 'Kwame', 'Hannah', 'Omar', 'Grace', 'Luca', 'Nadia', 'Theo'];
 
 // ---------------- LEVELS ----------------
 // time      seconds the doors stay open. Customers inside at the end still get served.

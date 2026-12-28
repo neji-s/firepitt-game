@@ -18,6 +18,7 @@ Everything you'd want to change is in **`js/data.js`**. You can edit it on GitHu
 | Star scores | `goals` in `LEVELS`: points for 1, 2 and 3 stars |
 | What a shift serves | The `grill`, `glazes`, `sides`, `built` and similar lists in `LEVELS` |
 | Regulars like Gary | `REGULARS`: names, lines, order size and patience. `regulars` in `LEVELS` says who visits each shift |
+| Customer names | `CUSTOMERS`: add or remove any name |
 | Where the order button goes | `LINKS` |
 | Endless mode | `ENDLESS`: `gapMin` and `patienceMin` are the hardest it gets |
 | Upgrade prices | `costs` in `UPGRADES` |

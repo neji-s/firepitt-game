@@ -108,8 +108,13 @@ export class Shift {
     return { items, price: F.price, points: Math.round(F.price * D.SCORING.pointsPerPound), feast: id };
   }
   ramp() { return this.level.endless ? Math.min(1, this.spawned / this.level.rampOrders) : 0; }
+  // names come out of a shuffled bag, so nobody repeats until everyone has been in
+  nextName() {
+    const here = this.customers.flatMap(c => c ? [c.name, ...(c.party || [])] : []); if (!this.names || !this.names.length) this.names = this.shuffle(D.CUSTOMERS);
+    const i = Math.max(0, this.names.findIndex(n => !here.includes(n))); return this.names.splice(i, 1)[0];
+  }
   seat(slot, order, patience, more = {}) {
-    const c = { uid: uid++, order, patience, max: patience, mood: 'happy', state: 'in', age: 0, look: Math.floor(this.rng() * 1e6), slips: 0, ...more };
+    const c = { uid: uid++, order, patience, max: patience, mood: 'happy', state: 'in', age: 0, look: more.look || this.nextName(), slips: 0, ...more }; c.name = c.regular ? D.REGULARS[c.regular].name : c.look;
     this.customers[slot] = c; this.spawned++; this.emit('arrive', { slot, c }); return c;
   }
   spawn() {
@@ -133,7 +138,7 @@ export class Shift {
   }
   spawnFeast(id) {
     const F = D.FEASTS[id], slot = Math.floor(this.customers.length / 2);
-    this.boss = this.seat(slot, this.makeFeast(id), F.patience * this.patienceMul); this.active = 0;
+    this.boss = this.seat(slot, this.makeFeast(id), F.patience * this.patienceMul); this.boss.party = [this.nextName(), this.nextName()]; this.active = 0;
     // one big platter: keep whatever was already on the plates
     const kept = this.plates.flatMap(p => p.items);
     this.smallPlates = this.plates.length; this.plates = [{ items: kept, sel: null }];
@@ -160,7 +165,7 @@ export class Shift {
       const mo = c.regular && D.REGULARS[c.regular].more; if (mo && !c.changed && c.age >= mo) { c.changed = true; this.oneMore(i, c); }
       c.patience -= dt; const f = c.patience / c.max;
       c.mood = f > 0.6 ? 'happy' : f > 0.3 ? 'ok' : 'cross';
-      if (c.patience <= 0) { this.stats.late++; const who = c.regular && D.REGULARS[c.regular]; if (who) this.met[c.regular] = 'lost'; this.leave(i, 'angry'); this.mistake(`Too slow! ${c.order.feast ? 'The feast' : who ? who.name : 'A customer'} left hungry`, i); }
+      if (c.patience <= 0) { this.stats.late++; const who = c.regular && D.REGULARS[c.regular]; if (who) this.met[c.regular] = 'lost'; this.leave(i, 'angry'); this.mistake(`Too slow! ${c.order.feast ? c.name + '\'s table' : c.name} left hungry`, i); }
     });
     if (this.done) return;
     const L = this.level, empty = this.customers.every(c => !c);
