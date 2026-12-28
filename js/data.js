@@ -124,7 +124,7 @@ export const REGULARS = {
 
 // Everyone else who drops in. Add or remove names freely (keep them short, and not the same as a regular).
 // Looks for these names are in PEOPLE in js/art.js. A new name gets a look of its own automatically.
-export const CUSTOMERS = ['Zack', 'Jacob', 'Daniel', 'Dipak', 'Lina', 'Dilara', 'Amara', 'Kofi', 'Priya', 'Marcus', 'Yasmin', 'Tom', 'Chloe', 'Andre', 'Mei', 'Elif', 'Sofia', 'Kwame', 'Hannah', 'Omar', 'Grace', 'Luca', 'Nadia', 'Theo'];
+export const CUSTOMERS = ['Zack', 'Jacob', 'Daniel', 'Dipak', 'Lina', 'Dilara', 'Starzi', 'Moses', 'Ricky', 'Jake', 'Jonah', 'Maxime', 'Griff', 'Zola', 'Anaya'];
 
 // ---------------- LEVELS ----------------
 // time      seconds the doors stay open. Customers inside at the end still get served.
