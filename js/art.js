@@ -227,10 +227,19 @@ export const bin = c => { solid(c, 'M20 30 L80 30 L73 90 C72 94 70 95 66 95 L34 
 
 // ---- customers: a bust in a 100x100 box, feet of the drawing at y=100 ----
 const SKINS = ['#F7D2B4', '#EDB98D', '#D69A66', '#B87343', '#8D5230', '#5F3520'], HAIRC = ['#1f1412', '#3A2016', '#6B3A1C', '#A85A24', '#D9A24A', '#8C8580'], TOPS = ['#E3173A', '#2E5A34', '#D6A13A', '#51203B', '#2F6F8F', '#FF6A1A', '#FBF4EA', '#33475B'];
+// the regulars always look the same
+const PEOPLE = {
+  gary: { skin: '#F7D2B4', hair: '#A85A24', top: '#2F6F8F', style: 1, beard: true, specs: false, collar: 2, extra: 'bib' },
+  joan: { skin: '#8D5230', hair: '#8C8580', top: '#D6A13A', style: 5, beard: false, specs: false, collar: 0, extra: 'pearls' },
+  rita: { skin: '#EDB98D', hair: '#1f1412', top: '#E3173A', style: 0, beard: false, specs: false, collar: 2, extra: 'headset' },
+  pete: { skin: '#F7D2B4', hair: '#3A2016', top: '#51203B', style: 1, beard: false, specs: true, collar: 2, extra: 'bowtie' },
+  mabel: { skin: '#D69A66', hair: '#8C8580', top: '#2E5A34', style: 4, beard: false, specs: true, collar: 1, extra: 'flower' },
+};
 export function customer(c, seed, mood = 'happy', { crown = false } = {}) {
+  const known = PEOPLE[seed]; if (known) seed = 7;
   const R = seeded((Math.imul(seed + 11, 2654435761) >>> 0) % 2147483646 + 1); R(); R(); R(); const pk = a => a[Math.floor(R() * a.length)];
-  const skin = pk(SKINS), dark = mix(skin, '#4a1c0c', .35), hair = pk(HAIRC), top = pk(TOPS), style = Math.floor(R() * 8), beard = style < 4 && style !== 2 && R() < .45, specs = R() < .28;
-  const collar = Math.floor(R() * 3);
+  const rnd = { skin: pk(SKINS), hair: pk(HAIRC), top: pk(TOPS), style: Math.floor(R() * 8) }; rnd.beard = rnd.style < 4 && rnd.style !== 2 && R() < .45; rnd.specs = R() < .28; rnd.collar = Math.floor(R() * 3);
+  const { skin, hair, top, style, beard, specs, collar, extra } = known || rnd, dark = mix(skin, '#4a1c0c', .35);
   const H = d => solid(c, d, hair, { shade: .14 });
   if (style === 2) H('M22 46 C14 6 86 6 78 46 C84 70 80 86 74 92 L26 92 C20 86 16 70 22 46Z'); // long hair, behind
   if (style === 5) { solid(c, circ(50, 30, 35), hair, { shade: .1 }); solid(c, circ(26, 40, 17), hair, { shade: 0, w: 0 }); solid(c, circ(74, 40, 17), hair, { shade: 0, w: 0 }); line(c, path('M18 26 C4 34 8 58 24 58 M82 26 C96 34 92 58 76 58')); } // afro
@@ -259,6 +268,11 @@ export function customer(c, seed, mood = 'happy', { crown = false } = {}) {
   brow.forEach(b => line(c, path(b), beard || style !== 6 ? mix(hair, '#1b0f0c', .5) : OL, 3.2));
   if (specs) { line(c, path('M31 44 a8 8 0 1 0 17 0 a8 8 0 1 0 -17 0 M52 44 a8 8 0 1 0 17 0 a8 8 0 1 0 -17 0 M48 43 L52 43'), OL, 2.6); }
   line(c, path('M50 46 Q53 51 49 52'), dark, 2.6);
+  if (extra === 'bib') { solid(c, 'M36 73 L64 73 C70 82 70 94 66 104 L34 104 C30 94 30 82 36 73Z', '#FBF4EA', { shade: .08 }); line(c, path('M42 84 L42 97 M39 84 L39 88 Q42 92 45 88 L45 84'), '#E3173A', 2.6); line(c, path('M58 84 L58 97 M58 84 Q63 87 58 92'), '#E3173A', 2.6); }
+  if (extra === 'pearls') { for (let i = 0; i < 7; i++) { const a = Math.PI * (.12 + i * .127), p = circ(50 + Math.cos(a) * 17, 71 + Math.sin(a) * 13, 3.4); fill(c, p, '#FFF6EA'); line(c, p, OL, 2); } for (const x of [25, 75]) { const p = circ(x, 57, 3.6); fill(c, p, '#FFB22E'); line(c, p, OL, 2); } }
+  if (extra === 'headset') { line(c, path('M22 44 C18 4 82 4 78 44'), OL, 7); line(c, path('M22 44 C18 4 82 4 78 44'), '#D7DBDD', 3); solid(c, rr(17, 40, 10, 17, 4), '#33475B', { shade: 0, w: 3 }); solid(c, rr(73, 40, 10, 17, 4), '#33475B', { shade: 0, w: 3 }); line(c, path('M22 57 C24 68 34 68 39 65'), OL, 3); fill(c, circ(40, 64, 3), OL); }
+  if (extra === 'bowtie') { solid(c, 'M50 79 L34 71 L34 89 Z M50 79 L66 71 L66 89Z', '#FFB22E', { shade: 0, w: 3 }); solid(c, circ(50, 80, 4), '#FFB22E', { shade: 0, w: 3 }); line(c, path('M39 55 C43 50 48 52 50 54 C52 52 57 50 61 55'), hair, 4.5); }
+  if (extra === 'flower') { for (let i = 0; i < 5; i++) { const a = i * 1.257, p = circ(74 + Math.cos(a) * 6, 18 + Math.sin(a) * 6, 4.6); fill(c, p, '#FF8A80'); line(c, p, OL, 2); } fill(c, circ(74, 18, 4), '#FFB22E'); }
   if (mood === 'happy') line(c, path('M42 58 Q50 65 58 58'), OL, 3.4);
   if (mood === 'love') { solid(c, 'M40 56 L60 56 C60 68 40 68 40 56Z', '#7E0A1E', { shade: 0, w: 3 }); fill(c, path('M44 63 C46 60 54 60 56 63 C54 66 46 66 44 63Z'), '#FF8A80'); fill(c, circ(33, 54, 4.5, 3), 'rgba(227,23,58,.4)'); fill(c, circ(67, 54, 4.5, 3), 'rgba(227,23,58,.4)'); }
   if (mood === 'ok') line(c, path('M43 60 L57 60'), OL, 3.4); if (mood === 'cross') line(c, path('M42 62 Q50 55 58 62'), OL, 3.4);

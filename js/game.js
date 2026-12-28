@@ -23,9 +23,11 @@ export class Shift {
     this.active = 0; this.time = 0; this.nextIn = 0.6; this.spawned = 0;
     this.heat = 1; this.bestHeat = 1; this.stars = 3; this.score = 0; this.done = false; this.failed = false;
     this.feastQueue = level.endless ? [] : [...(level.feasts || [])]; this.boss = null;
+    this.regularQueue = level.endless ? [] : this.shuffle(level.regulars || []); this.dueRegular = null; this.dishes = {}; this.met = {};
     this.stats = { served: 0, perfect: 0, wrong: 0, late: 0, burnt: 0, tips: 0 };
     this.log = []; this.freeze = false; this.lastMain = null;
   }
+  shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   pick(a) { return a[Math.floor(this.rng() * a.length)]; }
   get timeLeft() { return Math.max(0, this.level.time - this.time); }
   get closed() { return this.time >= this.level.time; }
@@ -72,6 +74,31 @@ export class Shift {
     if (L.desserts && r() < (e.dessert || 0)) price += add(L.desserts);
     return { items, price, points: Math.round(price * D.SCORING.pointsPerPound), meal };
   }
+  // Regulars: the same order rules, bent to fit their habit
+  regularOrder(id) {
+    const who = D.REGULARS[id], L = this.level;
+    if (who.big) {
+      const [mains, extras] = who.big, items = []; let price = 0; const pool = this.shuffle(L.grill);
+      for (let i = 0; i < mains; i++) { const g = pool[i % pool.length]; items.push({ kind: 'grill', id: g, glazes: this.glazeSet(1) }); price += D.GRILL[g].price; }
+      const lists = [L.sides, L.dips, L.sides, L.drinks, L.desserts, L.sides, L.dips].filter(Boolean), have = [];
+      for (let i = 0; have.length < extras && i < 40; i++) { const e = this.pick(lists[i % lists.length]); if (!have.includes(e)) { have.push(e); price += EXTRA[e].price; } }
+      items.push(...have.map(e => ({ kind: 'extra', id: e }))); return { items, price, points: Math.round(price * D.SCORING.pointsPerPound) };
+    }
+    let o; for (let i = 0; i < 30; i++) { o = this.makeOrder(); if (!o.special && (!who.changes || (!o.meal && o.items.length > 1))) break; }
+    if (who.changes && (o.meal || o.special || o.items.length < 2)) { o = { ...o, meal: false, special: false, items: [o.items[0]] }; const e = this.pick(L.sides); o.items.push({ kind: 'extra', id: e }); o.price = (D.GRILL[o.items[0].id] || D.BUILT[o.items[0].id] || { price: 9 }).price + EXTRA[e].price; o.points = Math.round(o.price * D.SCORING.pointsPerPound); }
+    if (who.fussy) o.fussy = true; return o;
+  }
+  changeMind(slot, c) {
+    const L = this.level, k = c.order.items.findIndex(i => i.kind === 'extra'), it = c.order.items[k], have = c.order.items.map(i => i.id);
+    const from = [L.sides, L.dips, L.desserts, L.drinks].find(l => l && l.includes(it.id)) || L.sides, opts = from.filter(i => !have.includes(i)); if (!opts.length) return;
+    const now = this.pick(opts), d = EXTRA[now].price - EXTRA[it.id].price; c.order.items[k] = { kind: 'extra', id: now }; c.order.price += d; c.order.points = Math.round(c.order.price * D.SCORING.pointsPerPound); c.swapped = k;
+    this.emit('change', { slot, from: it.id, to: now, c });
+  }
+  oneMore(slot, c) {
+    const L = this.level, have = c.order.items.map(i => i.id), opts = [L.desserts, L.sides, L.dips, L.drinks].filter(Boolean).flat().filter(i => !have.includes(i)), id = this.pick(opts.length ? opts : L.sides);
+    c.order.items.push({ kind: 'extra', id }); c.order.price += EXTRA[id].price; c.order.points = Math.round(c.order.price * D.SCORING.pointsPerPound); c.swapped = c.order.items.length - 1; this.emit('change', { slot, to: id, more: true, c });
+  }
+  covered(i) { return !!(i > 0 && this.customers[i - 1] && this.customers[i - 1].wide); }
   glazeSet(n) { const g = [...this.level.glazes], out = []; while (out.length < n) out.push(g.splice(Math.floor(this.rng() * g.length), 1)[0]); return out; }
   makeFeast(id) {
     const F = D.FEASTS[id], L = this.level, items = [];
@@ -81,17 +108,27 @@ export class Shift {
     return { items, price: F.price, points: Math.round(F.price * D.SCORING.pointsPerPound), feast: id };
   }
   ramp() { return this.level.endless ? Math.min(1, this.spawned / this.level.rampOrders) : 0; }
-  seat(slot, order, patience) {
-    const c = { uid: uid++, order, patience, max: patience, mood: 'happy', state: 'in', age: 0, look: Math.floor(this.rng() * 1e6), slips: 0 };
+  seat(slot, order, patience, more = {}) {
+    const c = { uid: uid++, order, patience, max: patience, mood: 'happy', state: 'in', age: 0, look: Math.floor(this.rng() * 1e6), slips: 0, ...more };
     this.customers[slot] = c; this.spawned++; this.emit('arrive', { slot, c }); return c;
   }
   spawn() {
-    const free = this.customers.map((c, i) => c ? -1 : i).filter(i => i >= 0); if (!free.length) return false;
-    const L = this.level, k = this.ramp(), o = this.makeOrder();
+    const free = this.customers.map((c, i) => c || this.covered(i) ? -1 : i).filter(i => i >= 0); if (!free.length) return false;
+    const L = this.level, k = this.ramp(), every = L.time < 100 || (L.regulars || []).length > 2 ? 2 : 3;
+    // regulars are spread through the shift: every third customer, or every second when time is short
+    if (!this.dueRegular && this.spawned > 0) {
+      if (L.endless) { if (this.spawned % L.regularEvery === 0 && this.lastRegularAt !== this.spawned) { this.dueRegular = this.pick(L.regulars.filter(r => r !== this.lastRegular)); this.lastRegularAt = this.spawned; } }
+      else if (this.regularQueue.length && this.spawned % every === every - 1) this.dueRegular = this.regularQueue.shift();
+    }
+    const id = this.dueRegular, who = id && D.REGULARS[id], pair = [0, 1].find(i => free.includes(i) && free.includes(i + 1));
+    if (who && who.big && pair === undefined) return false; // Gary waits outside until two seats are free
+    const o = who ? this.regularOrder(id) : this.makeOrder();
     const base = L.patience + ((L.patienceMin ?? L.patience) - L.patience) * k;
     const m = o.items[0], cook = COOKABLE[m.kind === 'built' ? m.filling : m.id].cook;
     const slot = free.includes(1) && free.length === 3 ? 1 : free[0];
-    this.seat(slot, o, (base + (cook - 6) + (o.items.length - 1) * 3 + (m.kind === 'built' ? 2 : 0)) * this.patienceMul);
+    const wait = (base + (cook - 6) + (o.items.length - 1) * 3 + (m.kind === 'built' ? 2 : 0)) * this.patienceMul * (who ? who.patience : 1);
+    const c = this.seat(who && who.big ? pair : slot, o, wait, who ? { regular: id, wide: !!who.big, look: id } : {});
+    if (who) { this.dueRegular = null; this.lastRegular = id; this.met[id] = 'waiting'; this.emit('regular', { id, slot: this.customers.indexOf(c), line: this.pick(who.hello) }); }
     return true;
   }
   spawnFeast(id) {
@@ -119,9 +156,11 @@ export class Shift {
       if (!c) return; c.age += dt;
       if (c.state === 'out') { c.out += dt; if (c.out > 0.9) this.customers[i] = null; return; }
       here++; if (this.freeze) return;
+      const ch = c.regular && D.REGULARS[c.regular].changes; if (ch && !c.changed && c.age >= ch) { c.changed = true; this.changeMind(i, c); }
+      const mo = c.regular && D.REGULARS[c.regular].more; if (mo && !c.changed && c.age >= mo) { c.changed = true; this.oneMore(i, c); }
       c.patience -= dt; const f = c.patience / c.max;
       c.mood = f > 0.6 ? 'happy' : f > 0.3 ? 'ok' : 'cross';
-      if (c.patience <= 0) { this.stats.late++; this.leave(i, 'angry'); this.mistake(`Too slow! ${c.order.feast ? 'The feast' : 'A customer'} left hungry`, i); }
+      if (c.patience <= 0) { this.stats.late++; const who = c.regular && D.REGULARS[c.regular]; if (who) this.met[c.regular] = 'lost'; this.leave(i, 'angry'); this.mistake(`Too slow! ${c.order.feast ? 'The feast' : who ? who.name : 'A customer'} left hungry`, i); }
     });
     if (this.done) return;
     const L = this.level, empty = this.customers.every(c => !c);
@@ -163,7 +202,7 @@ export class Shift {
     this.slots[i] = { id, t: 0, uid: uid++, n: id === 'wings' && this.boss ? D.FEASTS[this.boss.order.feast].wingsEach : undefined };
     this.emit('grill', { slot: i, id }); return true;
   }
-  room(p) { if (p.items.length < (this.boss ? 18 : 8)) return true; this.emit('nope', { why: 'That plate is full' }); return false; }
+  room(p) { if (p.items.length < (this.boss ? 18 : 10)) return true; this.emit('nope', { why: 'That plate is full' }); return false; }
   tapSlot(i) {
     const f = this.slots[i]; if (!f) return false; const c = this.cookInfo(f);
     if (c.state === 'burnt') { this.slots[i] = null; this.heat = Math.max(1, this.heat - 1); this.emit('bin', { from: 'grill', slot: i, why: 'Burnt! Straight in the bin' }); return true; }
@@ -223,19 +262,22 @@ export class Shift {
   }
 
   // ---- checking ----
-  itemFits(o, p) {
+  itemFits(o, p, fussy) {
     if (o.kind !== p.kind || o.id !== p.id) return false;
+    if (fussy && this.charred(p)) return false;
     if (o.kind === 'grill') return p.state !== 'raw' && p.state !== 'cooking' && o.glazes.length === p.glazes.length && o.glazes.every(g => p.glazes.includes(g));
     if (o.kind === 'built') return !!p.filling && p.filling.id === o.filling && p.parts.length === D.BUILT[o.id].parts.length;
     return true;
   }
+  charred(p) { const f = p.kind === 'built' ? p.filling : p; return !!f && f.state === 'charred'; }
   check(order, plate) {
     const left = [...plate.items], ticks = [], open = []; let missing = [], wrong = [];
-    order.items.forEach((o, i) => { const k = left.findIndex(p => this.itemFits(o, p)); if (k >= 0) { ticks[i] = left.splice(k, 1)[0]; } else open.push(o); });
+    order.items.forEach((o, i) => { const k = left.findIndex(p => this.itemFits(o, p, order.fussy)); if (k >= 0) { ticks[i] = left.splice(k, 1)[0]; } else open.push(o); });
     for (const o of open) {
       const k = left.findIndex(p => p.kind === o.kind && p.id === o.id);
       if (k < 0) { missing.push(nameOf(o.id)); continue; }
       const p = left.splice(k, 1)[0];
+      if (order.fussy && this.charred(p)) { missing.push(`${shortOf(o.id)} with no char`); continue; }
       if (o.kind === 'grill') {
         if (p.state === 'raw' || p.state === 'cooking') wrong.push(`${shortOf(o.id)} not cooked`);
         else if (p.glazes.every(g => o.glazes.includes(g))) missing.push(o.glazes.filter(g => !p.glazes.includes(g)).map(g => D.GLAZES[g].name + ' glaze').join(' and '));
@@ -260,11 +302,13 @@ export class Shift {
     const good = cooked.filter(t => t.state === 'perfect').length / cooked.length, S = D.SCORING, fast = Math.max(0, c.patience / c.max);
     const perfect = good === 1 && !c.slips;
     if (perfect) { this.stats.perfect++; } else if (good < 1) this.heat = Math.max(1, this.heat - 1);
-    const base = c.order.points, tip = Math.round(base * (S.tipPerfect * good + S.tipSpeed * fast + (c.slips ? 0 : S.tipAccuracy)) * this.heat);
+    const who = c.regular && D.REGULARS[c.regular]; if (who) this.met[c.regular] = 'served'; if (c.regular === 'gary') this.stats.gary = (this.stats.gary || 0) + 1; if (c.order.feast) this.stats.feast = c.order.feast;
+    for (const it of c.order.items) if (it.kind !== 'extra' && !D.SPECIALS[it.id]) this.dishes[it.id] = (this.dishes[it.id] || 0) + (it.id === 'wings' ? it.n || 3 : 1);
+    const base = c.order.points, tip = Math.round(base * (S.tipPerfect * good + S.tipSpeed * fast + (c.slips ? 0 : S.tipAccuracy)) * this.heat * (who ? who.tip : 1));
     this.score += base + tip; this.stats.tips += tip; this.stats.served++;
     const used = this.heat; if (perfect) this.heat = Math.min(S.maxHeat, this.heat + 1); this.bestHeat = Math.max(this.bestHeat, this.heat);
     p.items = []; p.sel = null; this.leave(slot, 'love');
     const next = this.plates.findIndex(q => q.items.length); if (next >= 0) this.active = next;
-    this.emit('serve', { slot, base, tip, perfect, charred: good < 1, heat: used, feast: c.order.feast }); return true;
+    this.emit('serve', { slot, base, tip, perfect, charred: good < 1, heat: used, feast: c.order.feast, regular: c.regular, line: who ? this.pick(who.bye) : '' }); return true;
   }
 }

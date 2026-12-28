@@ -17,6 +17,8 @@ Everything you'd want to change is in **`js/data.js`**. You can edit it on GitHu
 | How long customers wait | `patience` in `LEVELS`. Lower is harder |
 | Star scores | `goals` in `LEVELS`: points for 1, 2 and 3 stars |
 | What a shift serves | The `grill`, `glazes`, `sides`, `built` and similar lists in `LEVELS` |
+| Regulars like Gary | `REGULARS`: names, lines, order size and patience. `regulars` in `LEVELS` says who visits each shift |
+| Where the order button goes | `LINKS` |
 | Endless mode | `ENDLESS`: `gapMin` and `patienceMin` are the hardest it gets |
 | Upgrade prices | `costs` in `UPGRADES` |
 
@@ -30,10 +32,10 @@ Score is order value plus tip. Tips grow with perfect cooking, speed and the Hea
 
 ## Files
 
-- `js/game.js` rules, `js/kitchen.js` kitchen drawing and taps, `js/art.js` illustrations, `js/main.js` screens and tutorial, `js/audio.js` sound, `js/save.js` saving
+- `js/game.js` rules, `js/kitchen.js` kitchen drawing and taps, `js/art.js` illustrations, `js/main.js` screens and tutorial, `js/audio.js` sound effects, `js/music.js` music, `js/save.js` saving
 - `tools/make_logo.py` makes the transparent logo and icons from `firepitt-logo.png`
 - `tools/social.html` is the source of the social preview image
 
-Progress is saved in the browser under keys starting `firepitt_`. There are no ads, tracking or payments. Fonts are hosted in the repo (SIL Open Font License and Apache License 2.0).
+Progress is saved in the browser under keys starting `firepitt_`. The music is original, generated in code with no samples or recordings. There are no ads, tracking or payments. Fonts are hosted in the repo (SIL Open Font License and Apache License 2.0).
 
 To run it locally: `python3 -m http.server`, then open http://localhost:8000

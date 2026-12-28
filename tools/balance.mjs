@@ -32,9 +32,12 @@ export function act(s, rng, slip) {
       const id = it.kind === 'built' ? it.filling : it.kind === 'grill' ? it.id : null; if (!id) continue;
       const missing = it.kind === 'built' ? !p.items.some(q => q.kind === 'built' && q.filling) && !p.items.some(q => q.id === id) : lack.includes(it);
       if (!missing) continue;
-      const j = s.slots.findIndex(f => f && f.id === id && ['perfect', 'charred'].includes(s.cookInfo(f).state));
+      const j = s.slots.findIndex(f => f && f.id === id && (o.fussy ? ['perfect'] : ['perfect', 'charred']).includes(s.cookInfo(f).state));
+      const old = s.slots.findIndex(f => o.fussy && f && f.id === id && s.cookInfo(f).state === 'charred');
       if (j >= 0) return at(k, () => s.tapSlot(j));
+      if (old >= 0) return at(k, () => s.tapSlot(old));
     }
+    const bad = o.fussy && p.items.find(q => s.charred(q)); if (bad) return at(k, () => { p.sel = bad; return s.tapBin(); });
     if (left.length) return at(k, () => { p.sel = left[0]; return s.tapBin(); });
     for (const [oi, it] of o.items.entries()) if (it.kind === 'grill' && it.glazes.length && !r.ticks[oi]) {
       const q = p.items.find(q => !r.ticks.includes(q) && q.id === it.id && q.glazes.length < it.glazes.length && q.glazes.every(g => it.glazes.includes(g))); 

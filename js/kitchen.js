@@ -18,8 +18,8 @@ export class Kitchen {
     const r = this.cv.getBoundingClientRect(); if (!r.width) return; const dpr = Math.min(2.5, devicePixelRatio || 1);
     this.k = Math.min(r.width / 390, r.height / 680); this.W = r.width / this.k; this.H = r.height / this.k; this.cv.width = Math.round(r.width * dpr); this.cv.height = Math.round(r.height * dpr); this.scale = this.k * dpr; A.setDpr(this.scale);
     const cs = getComputedStyle(this.cv.parentElement), top = (parseFloat(cs.getPropertyValue('--sat')) || 0) / this.k + 54 / this.k, bot = (parseFloat(cs.getPropertyValue('--sab')) || 0) / this.k + 4;
-    const tabs = this.tabs && this.tabs.length > 1 ? 48 : 0, base = { cust: 186, grill: 126, plate: 90, rail: 62, tabs, tiles: 114 + (tabs ? 0 : 14) }; const extra = Math.max(-20, this.H - top - bot - Object.values(base).reduce((a, b) => a + b));
-    const share = { cust: .3, grill: .32, plate: .16, rail: .04, tabs: 0, tiles: .18 }; let y = top; this.R = {};
+    const tabs = this.tabs && this.tabs.length > 1 ? 48 : 0, base = { cust: 194, grill: 122, plate: 90, rail: 60, tabs, tiles: 112 + (tabs ? 0 : 14) }; const extra = Math.max(-24, this.H - top - bot - Object.values(base).reduce((a, b) => a + b));
+    const share = { cust: .34, grill: .28, plate: .16, rail: .06, tabs: 0, tiles: .16 }; let y = top; this.R = {};
     for (const k in base) { const h = base[k] + extra * share[k]; this.R[k] = { x: 0, y, w: this.W, h }; y += h; }
     this.bg = null;
   }
@@ -48,6 +48,8 @@ export class Kitchen {
       if (d.perfect && s.heat > d.heat) this.heatPop = 1;
     }
     if (type === 'mistake') { this.shake = this.calm ? 0 : .4; if (d.slot !== undefined) { const p = this.center('cust' + d.slot); if (p) this.smoke(p[0], p[1] - 40, 8); } }
+    if (type === 'change') { d.c.swapT = 4; }
+    if ((type === 'mistake' || type === 'missing') && s.customers[d.slot]) s.customers[d.slot].badT = 1;
     if (type === 'feast') { this.shake = this.calm ? 0 : .3; this.tab = 0; }
   }
   lastTap() { return (this.press && this.center(this.press.key)) || [this.W / 2, this.H - 60]; }
@@ -80,7 +82,7 @@ export class Kitchen {
 
   // ---------- frame ----------
   draw(dt) {
-    const s = this.s, c = this.x; if (!s || !this.R) return; this.t += dt; this.hits = []; if (!this.bg) this.makeBg();
+    const s = this.s, c = this.x; if (!s || !this.R) return; this.t += dt; this.dt = dt; this.hits = []; if (!this.bg) this.makeBg();
     c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(this.bg, 0, 0); let sx = 0; if (this.shake > 0) { this.shake -= dt; sx = Math.sin(this.t * 70) * 5 * Math.max(0, this.shake); } c.setTransform(this.scale, 0, 0, this.scale, sx * this.scale, 0);
     for (const [k, f] of this.fly) { f.t += dt / .24; if (f.t >= 1) this.fly.delete(k); } for (const k in this.pulse) { this.pulse[k] -= dt; if (this.pulse[k] <= 0) delete this.pulse[k]; }
     this.flames += (s.heat - this.flames) * Math.min(1, dt * 4); if (this.heatPop > 0) this.heatPop -= dt * 2;
@@ -89,42 +91,44 @@ export class Kitchen {
   customers(dt) {
     const s = this.s, c = this.x, R = this.R.cust, n = s.customers.length, plate = s.plate;
     s.customers.forEach((u, i) => {
-      if (!u) { if (!s.boss && !s.closed) { const cw = this.W / n; this.text('Grab a seat', cw * (i + .5), R.y + R.h - 58, 15, 'rgba(126,10,30,.3)', { font: HAND }); } return; }
-      const boss = u === s.boss, cw = boss ? this.W : this.W / n, cx = boss ? this.W / 2 : cw * (i + .5), tw = boss ? this.W - 14 : Math.min(124, cw - 6), th = Math.min(boss ? 128 : 116, R.h - 72), ty = R.y + R.h - th - 5;
+      if (!u) { if (!s.boss && !s.closed && !s.covered(i)) { const cw = this.W / n; this.text('Grab a seat', cw * (i + .5), R.y + R.h - 58, 15, 'rgba(126,10,30,.3)', { font: HAND }); } return; }
+      const boss = u === s.boss, big = boss || u.wide, cw = boss ? this.W : this.W / n * (u.wide ? 2 : 1), cx = boss ? this.W / 2 : this.W / n * i + cw / 2, tw = boss ? this.W - 12 : u.wide ? cw - 4 : Math.min(130, cw - 2), th = boss ? Math.min(146, R.h - 66) : Math.min(132, R.h - 74), ty = R.y + R.h - th - 5;
       const come = Math.min(1, u.age / .35), out = u.state === 'out' ? Math.min(1, u.out / .9) : 0; let dy = (1 - ease(come)) * 90, dx = 0; if (u.shake > 0) { u.shake -= dt * 2; if (!this.calm) dx = Math.sin(this.t * 45) * 5 * Math.max(0, u.shake); }
-      c.save(); c.globalAlpha = (out > .5 ? 2 - out * 2 : 1) * come; const size = Math.min(104, R.h - th + (boss ? -10 : 2)), bob = this.calm ? 0 : Math.sin(this.t * (u.mood === 'cross' ? 9 : 2.4) + i * 2) * (u.mood === 'cross' ? 1.4 : 2); if (out && u.mood === 'love') dy -= Math.sin(out * Math.PI * 2) * 8;
+      c.save(); c.globalAlpha = (out > .5 ? 2 - out * 2 : 1) * come; const size = Math.min(104, R.h - th + (boss ? 0 : 6)), bob = this.calm ? 0 : Math.sin(this.t * (u.mood === 'cross' ? 9 : 2.4) + i * 2) * (u.mood === 'cross' ? 1.4 : 2); if (out && u.mood === 'love') dy -= Math.sin(out * Math.PI * 2) * 8;
       const fy = ty - size / 2 + 26 + dy + bob;
       if (boss) { A.putCustomer(c, u.look + 5, u.mood, cx - 74, fy + 6, size * .92); A.putCustomer(c, u.look + 9, u.mood, cx + 74, fy + 6, size * .92); A.putCustomer(c, u.look, u.mood, cx, fy, size, { crown: true }); } else A.putCustomer(c, u.look, u.mood, cx + dx, fy, size);
-      if (!out) this.ticket(u, cx - tw / 2 + dx, ty + dy * .4, tw, th, plate, boss); c.restore();
+      if (!out) this.ticket(u, cx - tw / 2 + dx, ty + dy * .4, tw, th, plate, big); c.restore();
       if (!out) this.hit('cust' + i, cx - cw / 2 + 1, R.y, cw - 2, R.h, () => this.do('serve', i));
     });
   }
   ticket(u, x, y, w, h, plate, boss) {
     const c = this.x, s = this.s, o = u.order, f = Math.max(0, u.patience / u.max), r = plate.items.length ? s.check(o, plate) : { ticks: [] }, ready = r.ok;
-    const low = f < .3; c.save(); if (low && !this.calm) { c.translate(x + w / 2, y); c.rotate(Math.sin(this.t * 14) * .012); c.translate(-x - w / 2, -y); }
-    c.fillStyle = 'rgba(27,15,12,.25)'; c.beginPath(); c.roundRect(x + 2, y + 4, w, h, 9); c.fill(); this.box(x, y, w, h, 9, C.paper, ready ? C.green : C.char, ready ? 4 : 2.6); c.setLineDash([5, 4]); this.box(x + 4, y + 4, w - 8, h - 8, 6, null, low ? C.red : 'rgba(227,23,58,.65)', 1.6); c.setLineDash([]);
+    const low = f < .3, fresh = u.swapT > 0; if (u.swapT > 0) u.swapT -= this.dt; if (u.badT > 0) u.badT -= this.dt; c.save(); if (low && !this.calm) { c.translate(x + w / 2, y); c.rotate(Math.sin(this.t * 14) * .012); c.translate(-x - w / 2, -y); }
+    c.fillStyle = 'rgba(27,15,12,.25)'; c.beginPath(); c.roundRect(x + 2, y + 4, w, h, 9); c.fill(); this.box(x, y, w, h, 9, C.paper, u.badT > 0 ? C.red : ready ? C.green : C.char, u.badT > 0 ? 6 : ready ? 4 : 2.6); const ring = (i, px, py, r) => { if (fresh && u.swapped === i) { c.beginPath(); c.arc(px, py, r * (this.calm ? 1 : 1 + .12 * Math.sin(this.t * 12)), 0, 7); c.fillStyle = 'rgba(255,178,46,.6)'; c.fill(); c.strokeStyle = C.red; c.lineWidth = 2.5; c.stroke(); } }; c.setLineDash([5, 4]); this.box(x + 4, y + 4, w - 8, h - 8, 6, null, low ? C.red : 'rgba(227,23,58,.65)', 1.6); c.setLineDash([]);
     this.box(x + 9, y + 9, w - 18, 8, 4, '#DCC7B2'); this.box(x + 9, y + 9, Math.max(8, (w - 18) * f), 8, 4, f > .6 ? C.green : f > .3 ? '#E08A12' : C.red); this.box(x + 9, y + 9, w - 18, 8, 4, null, C.char, 1.6);
     const price = o.special ? 'Special' : '£' + o.price.toFixed(2);
     if (boss) {
-      this.text(D.FEASTS[o.feast].name, x + 12, y + 29, 18, C.red, { font: HAND, align: 'left' }); this.text(price, x + w - 12, y + 29, 17, C.char, { font: HAND, align: 'right' });
-      const G = o.items.map((it, i) => [it, i]).filter(e => e[0].kind === 'grill'), E = o.items.map((it, i) => [it, i]).filter(e => e[0].kind !== 'grill'), row = (h - 40) / 2, gw = Math.min(100, (w - 14) / G.length), ew = Math.min(60, (w - 14) / E.length), x0 = x + w / 2;
-      G.forEach(([it, i], k) => { const px = x0 + (k - (G.length - 1) / 2) * gw, py = y + 38 + row / 2, z = Math.min(44, row); A.putFood(c, it.id, px - 13, py, z, { n: it.n, glazes: [] }); if (it.n) this.text('x' + it.n, px - 26, py + z * .4, 12, C.char, { font: HEAD, stroke: C.paper }); it.glazes.forEach((g, j) => A.putGlaze(c, g, px + 20, py + (it.glazes.length > 1 ? (j ? 11 : -11) : 0), it.glazes.length > 1 ? 21 : 26)); if (r.ticks[i]) this.tick(px - 2, py - 10, 9); });
-      E.forEach(([it, i], k) => { const px = x0 + (k - (E.length - 1) / 2) * ew, py = y + 38 + row * 1.5; A.putFood(c, it.id, px, py, Math.min(36, row - 2)); if (r.ticks[i]) this.tick(px + 11, py - 8, 8); });
+      const title = o.feast ? D.FEASTS[o.feast].name : `${D.REGULARS[u.regular].name}'s usual`; this.text(title, x + 12, y + 29, 18, C.red, { font: HAND, align: 'left' }); this.text(price, x + w - 12, y + 29, 17, C.char, { font: HAND, align: 'right' });
+      const G = o.items.map((it, i) => [it, i]).filter(e => e[0].kind === 'grill'), E = o.items.map((it, i) => [it, i]).filter(e => e[0].kind !== 'grill'), row = (h - 40) / 2, gw = Math.min(104, (w - 14) / G.length), ew = Math.min(62, (w - 14) / E.length), x0 = x + w / 2;
+      G.forEach(([it, i], k) => { const px = x0 + (k - (G.length - 1) / 2) * gw, py = y + 38 + row / 2, z = Math.min(o.feast === 'bonfire' ? 46 : 52, row + 3); A.putFood(c, it.id, px - 13, py, z, { n: it.n, glazes: [] }); if (it.n) this.text('x' + it.n, px - 26, py + z * .4, 12, C.char, { font: HEAD, stroke: C.paper }); it.glazes.forEach((g, j) => A.putGlaze(c, g, px + 20, py + (it.glazes.length > 1 ? (j ? 11 : -11) : 0), it.glazes.length > 1 ? 23 : 30)); if (r.ticks[i]) this.tick(px - 2, py - 10, 9); });
+      E.forEach(([it, i], k) => { const px = x0 + (k - (E.length - 1) / 2) * ew, py = y + 38 + row * 1.5; ring(i, px, py, 21); A.putFood(c, it.id, px, py, Math.min(41, row)); if (r.ticks[i]) this.tick(px + 11, py - 8, 8); });
       c.restore(); return;
     }
-    const m = o.items[0], ex = o.items.slice(1), k = h / 100, my = y + 47 * k + 1, z = 40 * Math.min(1.15, k);
-    this.text(nameOf(m.id), x + w / 2, y + 25 * k + 1, 13.5, C.char, { font: HAND, max: w - 18 });
+    const m = o.items[0], ex = o.items.slice(1), k = h / 100, my = y + 47 * k + 1, z = 43 * Math.min(1.15, k);
+    this.text(nameOf(m.id), x + w / 2, y + 25 * k + 1, 15, C.char, { font: HAND, max: w - 18 });
     A.putFood(c, m.id, x + 30, my, z, m.kind === 'built' ? { filling: { id: m.filling, look: 1 } } : {}); if (r.ticks[0]) this.tick(x + 45, my - 11, 9);
-    const rx = x + (w + 52) / 2 - 1, rw = w - 62;
-    if (m.kind === 'built') { A.putFood(c, m.filling, rx, my - 6, 26 * k); this.text(shortOf(m.filling), rx, my + 15 * k, 11, C.char, { max: rw, weight: 700 }); }
+    const rx = x + (w + 52) / 2 - 1, rw = w - 70;
+    if (m.kind === 'built') { A.putFood(c, m.filling, rx, my - 6, 29 * k); this.text(shortOf(m.filling), rx, my + 15 * k, 12.5, C.char, { max: rw, weight: 700 }); }
     else if (!m.glazes.length) { this.text('No glaze', rx, my - 5, 12, C.dark, { font: HAND, max: rw }); this.text('just perfect', rx, my + 10, 10, C.char, { max: rw, weight: 700 }); }
-    else { const two = m.glazes.length > 1; m.glazes.forEach((g, j) => A.putGlaze(c, g, rx + (two ? (j ? 15 : -15) : 0), my - 6, two ? 25 : 27)); if (two) this.text('Half & half', rx, my + 15 * k, 11, C.char, { max: rw, weight: 700 }); else this.text(D.GLAZES[m.glazes[0]].short, rx, my + 15 * k, 11, C.char, { max: rw, weight: 700 }); }
+    else { const two = m.glazes.length > 1; m.glazes.forEach((g, j) => A.putGlaze(c, g, rx + (two ? (j ? 15 : -15) : 0), my - 6, two ? 27 : 31)); if (two) this.text('Half & half', rx, my + 15 * k, 12.5, C.char, { max: rw, weight: 700 }); else this.text(D.GLAZES[m.glazes[0]].short, rx, my + 15 * k, 12.5, C.char, { max: rw, weight: 700 }); }
     const ey = y + 81 * k + 1; c.fillStyle = 'rgba(227,23,58,.35)'; c.fillRect(x + 12, y + 68 * k + 1, w - 24, 1.4);
-    if (ex.length) { const ez = 24 * Math.min(1.2, k), gap = Math.min(30, (w - 16) / ex.length), solo = ex.length === 1; ex.forEach((it, j) => { const px = solo ? x + 26 : x + w / 2 + (j - (ex.length - 1) / 2) * gap; A.putFood(c, it.id, px, ey, ez); if (r.ticks[j + 1]) this.tick(px + 9, ey + 6, 6.5); }); if (solo) this.text(shortOf(ex[0].id), x + 43, ey, 12, C.char, { align: 'left', max: w - 54, weight: 700 }); }
+    if (ex.length) { const ez = 28 * Math.min(1.2, k), gap = Math.min(34, (w - 16) / ex.length), solo = ex.length === 1; ex.forEach((it, j) => { const px = solo ? x + 26 : x + w / 2 + (j - (ex.length - 1) / 2) * gap; ring(j + 1, px, ey, 16); A.putFood(c, it.id, px, ey, ez); if (r.ticks[j + 1]) this.tick(px + 9, ey + 6, 6.5); }); if (solo) this.text(shortOf(ex[0].id), x + 45, ey, 13, C.char, { align: 'left', max: w - 54, weight: 700 }); }
     else this.text(price, x + w / 2, ey, 14, C.dark, { font: HAND });
     c.restore();
-    if (ex.length || o.special || o.meal) { const l = o.meal ? 'Meal ' + price : price; c.font = `15px ${HEAD}`; const pw = c.measureText(l).width + 12; c.save(); c.translate(x + w - pw / 2 + 1, y - 7); c.rotate(.05); this.box(-pw / 2, -9.5, pw, 19, 5, o.special ? C.flame : C.red, C.char, 2); this.text(l, 0, 1, 15, o.special ? C.char : '#fff', { font: HEAD }); c.restore(); }
+    if (u.regular) this.nameTag(D.REGULARS[u.regular].name, x, y);
+    if (ex.length || o.special || o.meal) { const l = o.meal && !u.regular ? 'Meal ' + price : price; c.font = `15px ${HEAD}`; const pw = c.measureText(l).width + 12; c.save(); c.translate(x + w - pw / 2 + 1, y - 7); c.rotate(.05); this.box(-pw / 2, -9.5, pw, 19, 5, o.special ? C.flame : C.red, C.char, 2); this.text(l, 0, 1, 15, o.special ? C.char : '#fff', { font: HEAD }); c.restore(); }
   }
+  nameTag(name, x, y) { const c = this.x; c.font = `16px ${HEAD}`; const w = c.measureText(name).width + 14; this.box(x - 1, y - 17, w, 20, 5, C.flame, C.char, 2); this.text(name, x - 1 + w / 2, y - 6, 16, C.char, { font: HEAD }); }
   flame(x, y, w, h, ph, a = 1) {
     const c = this.x, sw = this.calm ? 0 : Math.sin(this.t * 5 + ph) * w * .18, hh = h * (this.calm ? 1 : .85 + .18 * Math.sin(this.t * 7 + ph * 2.1)); c.globalAlpha = a;
     for (const [k, col] of [[1, C.ember], [.68, C.flame], [.36, '#FFF0B8']]) { const W = w * k, H = hh * k; c.fillStyle = col; c.beginPath(); c.moveTo(x - W / 2, y); c.bezierCurveTo(x - W * .75, y - H * .45, x - W * .05, y - H * .5, x + sw * k, y - H); c.bezierCurveTo(x + W * .2, y - H * .6, x + W * .75, y - H * .4, x + W / 2, y); c.closePath(); c.fill(); } c.globalAlpha = 1;
@@ -165,7 +169,7 @@ export class Kitchen {
       c.fillStyle = 'rgba(27,15,12,.3)'; c.beginPath(); c.roundRect(x + 2, y + 4, pw, ph, 20); c.fill(); const g = c.createLinearGradient(x, y, x + pw, y + ph); g.addColorStop(0, '#F4F6F7'); g.addColorStop(.5, '#CDD3D6'); g.addColorStop(1, '#E6EAEC'); this.box(x, y, pw, ph, 20, g, act ? C.red : '#5d6568', act ? 4 : 2.5); this.box(x + 7, y + 7, pw - 14, ph - 14, 14, act ? '#DDE2E4' : '#C3C9CC', 'rgba(255,255,255,.9)', 1.6);
       if (!p.items.length) { this.text(act ? (n > 1 ? 'Plating here' : s.boss ? 'Feast platter' : 'Steel plate') : 'Tap to use', x + pw / 2, y + ph / 2, 15, act ? C.dark : '#6d7578', { font: HAND, max: pw - 30 }); }
       const m = p.items.length; if (m) {
-        const ax = x + 10, aw = pw - 20, ah = ph - 14; let bc = 1, bz = 0; for (let q = 1; q <= m; q++) { const z = Math.min(aw / q, ah / Math.ceil(m / q)); if (z > bz) { bz = z; bc = q; } } const main = !s.boss && m > 2 ? p.items.findIndex(q => q.kind !== 'extra') : -1; // the main gets the big spot
+        const ax = x + 10, aw = pw - 20, ah = ph - (s.boss ? 8 : 14); let bc = 1, bz = 0; for (let q = 1; q <= m; q++) { const z = Math.min(aw / q, ah / Math.ceil(m / q)); if (z > bz) { bz = z; bc = q; } } const main = !s.boss && m > 2 && p.items.filter(q => q.kind !== 'extra').length === 1 ? p.items.findIndex(q => q.kind !== 'extra') : -1; // the main gets the big spot
         if (main >= 0) { const mw = Math.min(ah, aw * .5), rw = aw - mw, e = m - 1; bz = 0; for (let q = 1; q <= e; q++) { const z = Math.min(rw / q, ah / Math.ceil(e / q)); if (z > bz) { bz = z; bc = q; } } }
         const mainW = main >= 0 ? Math.min(ah, aw * .5) : 0;
         p.items.forEach((it, n0) => {
@@ -174,7 +178,7 @@ export class Kitchen {
           this.hit('it' + it.uid, ix - cw / 2, iy - ch / 2, cw, ch, () => this.do('tapPlateItem', k, it));
           const raw = it.kind === 'grill' && (it.state === 'raw' || it.state === 'cooking'), sel = act && p.sel === it && it.kind === 'grill' && isGrill(it.id) && !raw;
           if (sel && m > 1) { c.setLineDash([5, 4]); this.box(ix - z / 2, iy - z / 2, z, z, 10, 'rgba(255,178,46,.3)', C.red, 2.2); c.setLineDash([]); }
-          A.putFood(c, it.id, fx, fy, z * .88 * pl, it.kind === 'built' ? { parts: it.parts, filling: it.filling ? { id: it.filling.id, look: it.filling.look } : null, done: !!it.filling && it.parts.length === D.BUILT[it.id].parts.length } : it.kind === 'grill' ? { look: it.look, glazes: it.glazes, n: it.n } : {});
+          A.putFood(c, it.id, fx, fy, z * (m > 5 ? 1.06 : .9) * pl, it.kind === 'built' ? { parts: it.parts, filling: it.filling ? { id: it.filling.id, look: it.filling.look } : null, done: !!it.filling && it.parts.length === D.BUILT[it.id].parts.length } : it.kind === 'grill' ? { look: it.look, glazes: it.glazes, n: it.n } : {});
           if (z > 36) it.glazes && it.glazes.forEach((g, j) => A.putGlaze(c, g, ix + z * .32 - j * 17, iy - z * .3, Math.max(17, z * .26)));
           if (raw) { this.box(ix - 27, iy + z * .22, 54, 17, 8, C.red, '#fff', 1.6); this.text('Not cooked', ix, iy + z * .22 + 9, 12, '#fff', { font: HEAD }); }
           else if (act && it.kind === 'grill' && isGrill(it.id) && !it.glazes.length && (z > 44 || p.sel === it)) { this.box(ix - 22, iy + z * .26, 44, 16, 8, C.flame, C.char, 1.6); this.text('Glaze me', ix, iy + z * .26 + 8.5, 12, C.char, { font: HEAD }); }
@@ -185,7 +189,7 @@ export class Kitchen {
     const bx = this.W - bw - 1, z = this.pressed('bin'); this.hit('bin', bx - 2, y, bw + 3, ph, () => this.do('tapBin')); A.put(c, 'bin', bx + bw / 2 - 1, y + ph / 2 - 6, 40 * z, A.bin); this.text('Bin', bx + bw / 2 - 1, y + ph - 8, 14, C.char, { font: HEAD });
   }
   rail() {
-    const s = this.s, c = this.x, R = this.R.rail, b = s.openBuild(), list = b ? D.BUILT[b.id].parts : s.level.glazes, W = this.W - 8, cw = Math.min(W / list.length, b ? 110 : 96), x0 = this.W / 2 - cw * list.length / 2;
+    const s = this.s, c = this.x, R = this.R.rail, b = s.openBuild(), list = b ? D.BUILT[b.id].parts : s.level.glazes, W = this.W - 8, cw = Math.min(W / list.length, b ? 110 : 400), x0 = this.W / 2 - cw * list.length / 2;
     if (b) { c.fillStyle = C.dark; c.fillRect(0, R.y, this.W, R.h); }
     list.forEach((id, i) => {
       const cx = x0 + cw * (i + .5), used = b && b.parts.includes(id), z = this.pressed((b ? 'part' : 'pot') + id), h = R.h - 8; if (!used) this.hit((b ? 'part' : 'pot') + id, cx - cw / 2, R.y, cw, R.h, () => this.do(b ? 'tapPart' : 'tapGlaze', id));
@@ -196,10 +200,10 @@ export class Kitchen {
   tiles() {
     const s = this.s, c = this.x, T = this.R.tabs, R = this.R.tiles;
     if (this.tabs.length > 1) this.tabs.forEach((t, i) => { const w = (this.W - 8) / this.tabs.length, x = 4 + i * w, on = i === this.tab; this.hit('tab' + i, x, T.y, w, T.h, () => { this.tab = i; this.onTab && this.onTab(); }); this.box(x + 2, T.y + 4, w - 4, T.h + (on ? 8 : -6), 10, on ? C.red : '#4a2a20', on ? C.char : null, 2); A.putFood(c, t.icon, x + 20, T.y + T.h / 2, 27); this.text(t.name, x + 36 + (w - 40) / 2, T.y + T.h / 2 + 1, 20, on ? '#fff' : C.cream, { font: HEAD, max: w - 44 }); });
-    const ids = this.tabs[Math.min(this.tab, this.tabs.length - 1)].ids, n = ids.length, pad = 5, fit = q => Math.min(Math.min(150, (this.W - 18) / q) - 10, (R.h - 10) / Math.ceil(n / q) - 19), cols = [1, 2, 3, 4, 5, 6].filter(q => n / q <= 2).reduce((a, q) => fit(q) > fit(a) + .5 ? q : a), rows = Math.ceil(n / cols); this.box(4, R.y, this.W - 8, R.h - 1, 12, this.tabs.length > 1 ? C.red : '#4a2a20'); const cw = Math.min(150, (this.W - 8 - pad * 2) / cols), left = this.W / 2 - cw * cols / 2, ch = (R.h - pad * 2) / rows;
+    const ids = this.tabs[Math.min(this.tab, this.tabs.length - 1)].ids, n = ids.length, pad = 5, fit = q => Math.min(Math.min(150, (this.W - 18) / q) - 10, (R.h - 10) / Math.ceil(n / q) - 19), cols = [1, 2, 3, 4, 5, 6].filter(q => n / q <= 2).reduce((a, q) => fit(q) > fit(a) + .5 ? q : a), rows = Math.ceil(n / cols); this.box(4, R.y, this.W - 8, R.h - 1, 12, this.tabs.length > 1 ? C.red : '#4a2a20'); const cw = (this.W - 8 - pad * 2) / cols, left = this.W / 2 - cw * cols / 2, ch = (R.h - pad * 2) / rows;
     ids.forEach((id, i) => {
       const x = left + (i % cols) * cw, y = R.y + pad + Math.floor(i / cols) * ch, z = this.pressed('tile' + id), cookable = id in COOKABLE, bl = id in D.BUILT; this.hit('tile' + id, x, y, cw, ch, () => this.do(cookable ? 'tapFood' : bl ? 'tapBuilt' : 'tapExtra', id));
-      this.box(x + 2, y + 2, cw - 4, ch - 4, 10, id in D.SPECIALS ? '#FFE0A0' : cookable ? '#F3D9CC' : C.paper, C.char, 2); const fz = Math.min(cw - 10, ch - 23, 84) * z; A.putFood(c, id, x + cw / 2, y + (ch - 15) / 2, fz, cookable ? { look: 0 } : {}); this.text(shortOf(id), x + cw / 2, y + ch - 11, 11.5, C.char, { max: cw - 9, weight: 700 });
+      this.box(x + 2, y + 2, cw - 4, ch - 4, 10, id in D.SPECIALS ? '#FFE0A0' : cookable ? '#F3D9CC' : C.paper, C.char, 2); const fz = Math.min(cw - 10, ch - 23, 84) * z; const heap = n > 3 ? 1 : Math.max(1, Math.min(4, Math.floor(cw / (fz * .95)))); for (let q = 0; q < heap; q++) A.putFood(c, id, x + cw / 2 + (q - (heap - 1) / 2) * fz * .86, y + (ch - 15) / 2, fz, cookable ? { look: 0 } : {}); this.text(shortOf(id), x + cw / 2, y + ch - 11, 11.5, C.char, { max: cw - 9, weight: 700 });
     });
   }
   particles(dt) {

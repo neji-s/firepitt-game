@@ -1,17 +1,18 @@
 // All sounds are made with Web Audio. Nothing starts until the first tap.
+import * as music from './music.js';
 let ac, master, sizzle, noiseBuf, on = true;
 export function unlock() {
   if (!ac) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ac = new AC();
     master = ac.createGain(); master.gain.value = on ? .7 : 0; const comp = ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination);
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < .004 ? 1 : .35);
-    const src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true; const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3200; sizzle = ac.createGain(); sizzle.gain.value = 0; src.connect(hp); hp.connect(sizzle); sizzle.connect(master); src.start();
+    const src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true; const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3200; sizzle = ac.createGain(); sizzle.gain.value = 0; src.connect(hp); hp.connect(sizzle); sizzle.connect(master); src.start(); music.wire(ac, master); music.refresh();
   }
   if (ac.state === 'suspended' && !document.hidden) ac.resume().catch(() => {});
 }
 export const mute = m => { on = !m; if (ac) master.gain.setTargetAtTime(on ? .7 : 0, ac.currentTime, .02); };
 export const sleep = s => { if (ac) (s ? ac.suspend() : ac.resume()).catch(() => {}); };
-export const setSizzle = n => { if (ac) sizzle.gain.setTargetAtTime(Math.min(.3, n * .06), ac.currentTime, .12); };
+export const setSizzle = n => { if (ac) sizzle.gain.setTargetAtTime(fx ? Math.min(.3, n * .06) : 0, ac.currentTime, .12); };
 function tone(f, t = 0, len = .15, { type = 'triangle', vol = .25, to = f } = {}) { const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t; o.type = type; o.frequency.setValueAtTime(f, s); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), s + len); g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + .008); g.gain.exponentialRampToValueAtTime(.0001, s + len); o.connect(g); g.connect(master); o.start(s); o.stop(s + len + .02); }
 function noise(t, len, freq, vol = .3, to = freq, type = 'bandpass') { const b = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), s = ac.currentTime + t; b.buffer = noiseBuf; f.type = type; f.frequency.setValueAtTime(freq, s); f.frequency.exponentialRampToValueAtTime(to, s + len); g.gain.setValueAtTime(vol, s); g.gain.exponentialRampToValueAtTime(.0001, s + len); b.connect(f); f.connect(g); g.connect(master); b.start(s, Math.random()); b.stop(s + len + .02); }
 const S = {
@@ -36,4 +37,5 @@ const S = {
   star: () => { tone(988, 0, .1, { vol: .2 }); tone(1480, .07, .25, { vol: .2 }); },
   buy: () => { tone(784, 0, .08, { vol: .2 }); tone(1175, .08, .2, { vol: .2 }); },
 };
-export const play = n => { if (ac && on && ac.state === 'running') S[n](); };
+let fx = true; export const effects = v => { fx = v; };
+export const play = n => { if (ac && on && fx && ac.state === 'running') S[n](); };
