@@ -144,7 +144,7 @@ export class Shift {
     this.smallPlates = this.plates.length; this.plates = [{ items: kept, sel: null }];
     this.emit('feast', { id, c: this.boss });
   }
-  endFeast() { this.boss = null; this.plates = Array.from({ length: this.smallPlates }, () => ({ items: [], sel: null })); this.active = 0; }
+  endFeast() { const spare = this.plates[0].items; this.boss = null; this.plates = Array.from({ length: this.smallPlates }, () => ({ items: [], sel: null })); this.plates[0].items = spare; this.active = 0; }
 
   // ---- clock ----
   update(dt) {
@@ -275,11 +275,14 @@ export class Shift {
     return true;
   }
   charred(p) { const f = p.kind === 'built' ? p.filling : p; return !!f && f.state === 'charred'; }
+  // Customers take only what they ordered. Spare food on the plate is fine and stays there.
   check(order, plate) {
-    const left = [...plate.items], ticks = [], open = []; let missing = [], wrong = [];
-    order.items.forEach((o, i) => { const k = left.findIndex(p => this.itemFits(o, p, order.fussy)); if (k >= 0) { ticks[i] = left.splice(k, 1)[0]; } else open.push(o); });
+    const left = [...plate.items], ticks = [], open = []; let near = false; let missing = [], wrong = [];
+    order.items.forEach((o, i) => { const fits = left.filter(p => this.itemFits(o, p, order.fussy)), k = left.indexOf(fits.find(p => !this.charred(p)) || fits[0]); if (k >= 0) { ticks[i] = left.splice(k, 1)[0]; } else open.push(o); });
     for (const o of open) {
-      const k = left.findIndex(p => p.kind === o.kind && p.id === o.id);
+      // judge the closest match: one that only needs finishing beats one with the wrong glaze or filling
+      const same = left.filter(p => p.kind === o.kind && p.id === o.id), fixable = p => o.kind === 'grill' ? p.state !== 'raw' && p.state !== 'cooking' && p.glazes.every(g => o.glazes.includes(g)) : !p.filling || p.filling.id === o.filling;
+      const k = left.indexOf(same.find(fixable) || same[0]); if (same.length) near = true;
       if (k < 0) { missing.push(nameOf(o.id)); continue; }
       const p = left.splice(k, 1)[0];
       if (order.fussy && this.charred(p)) { missing.push(`${shortOf(o.id)} with no char`); continue; }
@@ -293,8 +296,9 @@ export class Shift {
         const q = D.BUILT[o.id].parts.filter(x => !p.parts.includes(x)); if (q.length) missing.push(q.map(nameOf).join(', '));
       }
     }
-    for (const p of left) wrong.push(`Didn't order ${nameOf(p.id)}`);
-    return { ok: !missing.length && !wrong.length, missing, wrong, ticks };
+    // only a plate with nothing at all for this customer counts as somebody else's order
+    if (left.length && !near && !ticks.some(Boolean)) wrong.push(`Didn't order ${nameOf(left[0].id)}`);
+    return { ok: !missing.length && !wrong.length, missing, wrong, ticks, left };
   }
   serve(slot) {
     const c = this.customers[slot]; if (!c || c.state === 'out') return false;
@@ -312,8 +316,8 @@ export class Shift {
     const base = c.order.points, tip = Math.round(base * (S.tipPerfect * good + S.tipSpeed * fast + (c.slips ? 0 : S.tipAccuracy)) * this.heat * (who ? who.tip : 1));
     this.score += base + tip; this.stats.tips += tip; this.stats.served++;
     const used = this.heat; if (perfect) this.heat = Math.min(S.maxHeat, this.heat + 1); this.bestHeat = Math.max(this.bestHeat, this.heat);
-    p.items = []; p.sel = null; this.leave(slot, 'love');
-    const next = this.plates.findIndex(q => q.items.length); if (next >= 0) this.active = next;
+    p.items = r.left; p.sel = r.left.find(x => this.needsGlaze(x) && !x.glazes.length) || null; this.leave(slot, 'love');
+    const next = this.plates.findIndex(q => q.items.length); if (next >= 0 && !this.plate.items.length) this.active = next;
     this.emit('serve', { slot, base, tip, perfect, charred: good < 1, heat: used, feast: c.order.feast, regular: c.regular, line: who ? this.pick(who.bye) : '' }); return true;
   }
 }
