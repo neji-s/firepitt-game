@@ -4,6 +4,8 @@ import { REWARDS } from './data.js';
 import * as A from './art.js';
 
 const HERE = !/github\.io$/.test(location.hostname), KEY = 'firepitt_reward', $ = s => document.querySelector(s);
+// the staff test link, ?test. The server only honours it while rewards are off
+const asked = new URLSearchParams(location.search).has('test'), quick = () => asked && !!cfg && !cfg.live;
 let cfg = null, pass = null, starting = null, won = null, onChange = () => {};
 const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 const keep = r => { try { r ? localStorage.setItem(KEY, JSON.stringify(r)) : localStorage.removeItem(KEY); } catch { /* private mode */ } onChange(); };
@@ -19,16 +21,16 @@ export async function init(changed) {
 async function sync() { try { const j = await call('/api/reward'), old = saved(); if (j.reward) keep(j.reward); else if (old && old.test !== !j.live) keep(null); else if (old && old.test && !j.live) keep(null); } catch { /* offline: show the saved card */ } }
 export const active = () => !!cfg;
 export const reward = () => HERE ? saved() : null;
-export const teaser = () => cfg && !saved() ? `Score ${REWARDS.target.toLocaleString('en-GB')} on shift ${REWARDS.fromShift} or later to win a free drink, side or meal upgrade` : '';
+export const teaser = () => cfg && !saved() ? quick() ? 'Test link: score 500 on any shift to win' : `Score ${REWARDS.target.toLocaleString('en-GB')} on shift ${REWARDS.fromShift} or later to win a free drink, side or meal upgrade` : '';
 // a big score on an early shift deserves an explanation
 export const tooEarly = (idx, score) => cfg && !saved() && idx !== 'endless' && idx + 1 < REWARDS.fromShift && score >= REWARDS.target ? ` Great score! Rewards count from shift ${REWARDS.fromShift}.` : '';
 
 export function begin(idx) { pass = null; won = null; if (!cfg || saved()) return; const me = starting = call('/api/shift/start', { shift: idx === 'endless' ? 'endless' : String(idx + 1) }).then(j => { if (starting === me) pass = j.pass; }).catch(() => {}); }
 // Tells the server the score. Resolves to true if this game won a reward.
 export async function finish(idx, score) {
-  if (!cfg || saved() || score < REWARDS.target || (idx !== 'endless' && idx + 1 < REWARDS.fromShift)) return false;
+  if (!cfg || saved() || (quick() ? score < 500 : score < REWARDS.target || (idx !== 'endless' && idx + 1 < REWARDS.fromShift))) return false;
   await starting; if (!pass) return false; const p = pass; pass = null;
-  for (let i = 0; i < 3; i++) try { const j = await call('/api/shift/finish', { pass: p, score }); if (j.reward) keep(j.reward); if (j.won) won = p; return j.won; } catch (e) { if (e.status) return false; await new Promise(r => setTimeout(r, 1200)); }
+  for (let i = 0; i < 3; i++) try { const j = await call('/api/shift/finish', { pass: p, score, quick: quick() }); if (j.reward) keep(j.reward); if (j.won) won = p; return j.won; } catch (e) { if (e.status) return false; await new Promise(r => setTimeout(r, 1200)); }
   return false;
 }
 
@@ -43,7 +45,7 @@ function loadTurnstile() { return turnstileReady ||= new Promise((ok, no) => { c
 
 export function choose() {
   if (saved()) return show(); if (!won) return;
-  let picked = null, token = null, box; const msg = el('p', { class: 'note', role: 'status' }, 'Checking you\'re human...'), go = el('button', { class: 'btn', disabled: true, onclick: claim }, 'Get my code');
+  let picked = null, token = null, box; const msg = el('p', { class: 'note', role: 'status' }, 'One quick check that you\'re human. Tick the box if it asks.'), go = el('button', { class: 'btn', disabled: true, onclick: claim }, 'Get my code');
   const ready = () => { go.disabled = !(picked && token); };
   const opts = Object.entries(REWARDS.options).map(([id, o]) => { const b = el('button', { class: 'pick', 'aria-pressed': 'false', onclick: () => { picked = id; opts.forEach(x => x.setAttribute('aria-pressed', String(x === b))); ready(); } }, icon(o.icon, 40), el('span', {}, el('b', {}, o.name), o.text)); return b; });
   const s = sheet(el('h2', { class: 'big' }, 'You won!'), !cfg.live && el('p', { class: 'testbar' }, 'TEST - not valid'), el('p', {}, 'Choose one reward to use in store. You can\'t swap it later.'), opts, box = el('div', { class: 'ts' }), msg, go,
@@ -51,7 +53,7 @@ export function choose() {
   let widget; const human = () => loadTurnstile().then(t => { if (!s.isConnected) return; widget = t.render(box, { sitekey: cfg.siteKey, action: 'claim', theme: 'light', size: 'flexible', callback: x => { token = x; msg.textContent = ''; ready(); }, 'expired-callback': () => { token = null; ready(); }, 'error-callback': () => { msg.textContent = 'The human check didn\'t load. Check your connection and try again.'; return true; } }); }).catch(() => { msg.textContent = 'The human check didn\'t load. Check your connection, then close this and try again.'; }); human();
   async function claim() {
     go.disabled = true; go.textContent = 'Getting your code...';
-    try { const j = await call('/api/claim', { pass: won, reward: picked, turnstile: token }); won = null; keep(j.reward); show(); }
+    try { const j = await call('/api/claim', { pass: won, reward: picked, turnstile: token, quick: quick() }); won = null; keep(j.reward); show(); }
     catch (e) { msg.textContent = e.status ? e.message : 'No connection. Please try again.'; go.textContent = 'Get my code'; token = null; if (widget !== undefined) window.turnstile.reset(widget); ready(); }
   }
 }

@@ -21,6 +21,9 @@ export function believable(shift, score, seconds) {
   const L = LIMITS.shifts[shift]; return !!L && score <= L.max * Math.min(1, (seconds + 5) / L.time);
 }
 const counts = shift => shift === 'endless' || +shift >= REWARDS.fromShift;
+// play.firepitt.co.uk/?test makes winning easy so staff can try it. The server ignores it once rewards are live.
+export const QUICK_TARGET = 500;
+const qualifies = (env, pass, data) => (counts(pass.shift) && pass.score >= REWARDS.target) || (!isLive(env) && pass.mode === 'test' && data.quick === true && pass.score >= QUICK_TARGET);
 
 export async function startShift(env, request, data) {
   const shift = String(data.shift); if (shift !== 'endless' && !(+shift >= 1 && +shift <= LEVELS.length && String(+shift) === shift)) return fail('Unknown shift');
@@ -37,7 +40,7 @@ export async function finishShift(env, request, data) {
   // the first score sent is the only one kept
   const r = await env.DB.prepare('UPDATE shift_passes SET finished_at = ?, score = ? WHERE id = ? AND finished_at IS NULL').bind(t, data.score, pass.id).run();
   const score = r.meta.changes ? data.score : pass.score, had = await mine(env, d);
-  return json({ won: !had && counts(pass.shift) && score >= REWARDS.target, reward: card(had) });
+  return json({ won: !had && qualifies(env, { ...pass, score }, data), reward: card(had) });
 }
 
 // TURNSTILE_VERIFY_URL is only for local testing behind a proxy. Never set it in Cloudflare.
@@ -54,7 +57,7 @@ export async function issueReward(env, request, data) {
   if (!Object.hasOwn(REWARDS.options, data.reward)) return fail('Pick one of the rewards');
   const pass = d && typeof data.pass === 'string' && await env.DB.prepare('SELECT * FROM shift_passes WHERE id = ? AND device = ?').bind(data.pass, d).first(), t = now();
   // a pass from test mode can't be spent on a live code
-  if (!pass || pass.mode !== mode(env) || pass.finished_at === null || !counts(pass.shift) || pass.score < REWARDS.target) return fail('This game hasn\'t won a reward', 403);
+  if (!pass || pass.mode !== mode(env) || pass.finished_at === null || !qualifies(env, pass, data)) return fail('This game hasn\'t won a reward', 403);
   if (t - pass.finished_at > DAY) return fail('This win was too long ago. Play again to win', 410);
   if (!await passedTurnstile(env, request, data.turnstile)) return fail('We couldn\'t check you\'re human. Please try again', 403);
 

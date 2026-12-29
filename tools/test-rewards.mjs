@@ -22,6 +22,7 @@ ok('negative or fractional score refused', (await a.play('6', -1)).r.status === 
 ok('early shift doesn\'t count', (await a.play('1', 6000)).r.won === false);
 const low = await a.play('8', 4999); ok('4,999 doesn\'t win', low.r.won === false); ok('and can\'t be claimed', (await a.claim(low.pass)).status === 403);
 const again = await a.go('/api/shift/finish', { pass: low.pass, score: 7000 }); ok('score can\'t be sent twice', again.won === false);
+const q = new Phone(), qw = await q.play('1', 600, 70); ok('600 on shift 1 doesn\'t normally win', qw.r.won === false); ok('the test link can win it in test mode', (await q.go('/api/claim', { pass: qw.pass, reward: 'side', turnstile: 'XXXX.DUMMY.TOKEN.XXXX', quick: true })).reward?.test === true);
 const w = await a.play('6', 5000); ok('5,000 on shift 6 wins', w.r.won === true, JSON.stringify(w.r));
 ok('another phone can\'t use the win', (await new Phone().claim(w.pass)).status === 403);
 ok('no human check, no code', (await a.claim(w.pass, 'drink', '')).status === 403);

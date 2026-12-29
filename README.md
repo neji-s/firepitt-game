@@ -36,6 +36,8 @@ After changing difficulty, `node tools/balance.mjs` plays every shift with bots 
 | Staff PIN | Cloudflare: Workers & Pages > firepitt-game > Settings > Variables and Secrets > `STAFF_PIN`. Changing it logs everyone out |
 | Terms and privacy notice | `pages/terms.html` and `pages/privacy.html`. Update them if you change the rules above |
 
+To try it quickly while rewards are off, open https://play.firepitt.co.uk/?test and score 500 on any shift. The server ignores that link once rewards are live.
+
 Test codes start with `TEST` and never become valid, even after rewards go live. Secrets live only in Cloudflare, never in this repo.
 
 How a win is checked: the server notes when a shift starts, then refuses scores too high for that shift or that amount of time. This stops simple cheating, not a determined expert. The place for the later one-per-person mobile check is `worker/person.js`.
