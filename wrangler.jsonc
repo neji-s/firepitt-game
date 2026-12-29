@@ -16,7 +16,7 @@
   "vars": {
     // "off" = test mode: codes say "TEST - not valid". "on" = real rewards.
     // Test codes never become valid, whatever this is set to.
-    "REWARDS_LIVE": "off",
+    "REWARDS_LIVE": "on",
     // Public by design. The secret key and STAFF_PIN live only in Cloudflare.
     "TURNSTILE_SITE_KEY": "0x4AAAAAAHHkMHXgqMEbYhLd"
   },
