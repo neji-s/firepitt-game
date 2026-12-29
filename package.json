@@ -1,0 +1,15 @@
+{
+  "name": "firepitt-game",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "wrangler d1 migrations apply firepitt-rewards --local && wrangler dev",
+    "migrate:live": "wrangler d1 migrations apply firepitt-rewards --remote",
+    "deploy": "wrangler deploy",
+    "test": "node tools/test-rewards.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

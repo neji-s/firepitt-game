@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Firepitt staff: rewards</title><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#EFDCC8">
+<link rel="icon" type="image/png" href="/assets/favicon.png"><link rel="stylesheet" href="/pages.css"><script src="/staff.js" type="module"></script>
+</head>
+<body><main>
+<img class="logo" src="/assets/logo.png" width="1432" height="321" alt="Firepitt">
+<p id="mode" class="testbar" hidden>Test mode: no code is real</p>
+<form id="login" class="box" hidden><h1>Staff login</h1><label for="pin">Staff PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required><button class="btn">Log in</button><p id="login-err" class="err" role="alert"></p></form>
+<div id="desk" hidden>
+  <section id="result" class="box" role="status" hidden></section>
+  <section class="box">
+    <div id="cam" hidden><video id="video" playsinline muted></video><button id="stop" class="btn alt" type="button">Stop camera</button></div>
+    <button id="scan" class="btn" type="button">Scan a code</button>
+    <form id="typed"><h2>Or type it</h2><label for="code">Code, like FIRE-ABCDE-23456</label><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" required><button class="btn alt">Check code</button></form>
+    <p id="desk-err" class="err" role="alert"></p>
+  </section>
+  <section class="box"><h2>Totals</h2><div id="totals"></div></section>
+  <button id="logout" class="plain" type="button">Log out this phone</button>
+</div>
+<noscript><p>This page needs JavaScript.</p></noscript>
+</main></body></html>

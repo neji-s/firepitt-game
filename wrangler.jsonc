@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "firepitt-game",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "play.firepitt.co.uk", "custom_domain": true }],
+
+  // Copies only the public game files into dist/, so nothing private can be served by accident.
+  "build": { "command": "node tools/build.mjs", "watch_dir": ["js", "css", "assets", "pages", "worker"] },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+
+  "d1_databases": [{ "binding": "DB", "database_name": "firepitt-rewards", "database_id": "d284dcda-6b8c-4456-a361-a48c4e230a8f", "migrations_dir": "migrations" }],
+
+  "vars": {
+    // "off" = test mode: codes say "TEST - not valid". "on" = real rewards.
+    // Test codes never become valid, whatever this is set to.
+    "REWARDS_LIVE": "off",
+    // Public by design. The secret key and STAFF_PIN live only in Cloudflare.
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAHHkMHXgqMEbYhLd"
+  },
+  // Tidies up old records once a day (see worker/cleanup in index.js)
+  "triggers": { "crons": ["17 4 * * *"] },
+  // Error logs only. Per-visit logs are off, so visitor IP addresses are not kept there.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
+}

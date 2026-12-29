@@ -5,6 +5,7 @@ import { Kitchen } from './kitchen.js';
 import { save, store, reset } from './save.js';
 import * as snd from './audio.js';
 import * as music from './music.js';
+import * as prize from './rewards.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), scr = $('#screen'), hud = $('#hud'), toastEl = $('#toast');
 const kit = new Kitchen($('#kitchen'));
@@ -15,7 +16,8 @@ function h(tag, props = {}, ...kids) { const e = document.createElement(tag); fo
 const btn = (label, fn, cls = '') => h('button', { class: 'btn ' + cls, onclick: () => { snd.unlock(); snd.play('tap'); fn(); } }, label);
 const foodIcon = (id, size) => A.icon(size, id.startsWith('g:') ? c => A.glazePot(c, id.slice(2)) : c => A.drawFood(c, id));
 const starIcon = (on, size) => A.icon(size, c => A.star(c, on)), coinIcon = s => A.icon(s, A.coin);
-function screen(cls, ...kids) { hero = null; scr.className = cls || ''; scr.replaceChildren(...kids); scr.scrollTop = 0; hud.hidden = !(live && shift); toastEl.classList.remove('on'); const f = scr.querySelector('[autofocus]'); if (f) f.focus({ preventScroll: true }); }
+let onTitle = false;
+function screen(cls, ...kids) { hero = null; onTitle = false; prize.close(); scr.className = cls || ''; scr.replaceChildren(...kids); scr.scrollTop = 0; hud.hidden = !(live && shift); toastEl.classList.remove('on'); const f = scr.querySelector('[autofocus]'); if (f) f.focus({ preventScroll: true }); }
 const topbar = (title, back) => h('div', { class: 'topbar' }, h('button', { class: 'back', 'aria-label': 'Back', onclick: () => { snd.play('tap'); back(); } }, h('i')), h('h2', {}, title), h('div', { class: 'coins', 'aria-label': save.coins + ' coins' }, coinIcon(24), String(save.coins)));
 // Messages sit in the header, so they never cover a face, a ticket or the grill. Mistakes always win over chatter.
 let toastT, toastRank = 0;
@@ -34,9 +36,9 @@ const nextLevel = () => { const i = D.LEVELS.findIndex((_, k) => !(save.stars[k]
 // ---------- screens ----------
 function title() {
   tune('menu'); live = false; shift = null; snd.setSizzle(0); const cv = h('canvas', { class: 'hero', 'aria-hidden': 'true' }); const started = Object.keys(save.stars).length > 0;
-  screen('title', h('img', { class: 'logo', src: 'assets/logo.png', width: 1432, height: 321, alt: 'Firepitt' }), h('h1', {}, 'Feel the heat'), h('p', { class: 'hand' }, 'Man discovered fire.', h('br'), 'We discovered flavour.'), cv,
+  screen('title', h('img', { class: 'logo', src: 'assets/logo.png', width: 1432, height: 321, alt: 'Firepitt' }), h('h1', {}, 'Feel the heat'), h('p', { class: 'hand' }, 'Man discovered fire.', h('br'), 'We discovered flavour.'), prize.reward() ? btn('My reward', () => prize.show(), 'hot mine') : prize.teaser() ? h('p', { class: 'prize' }, prize.teaser()) : null, cv,
     h('div', { class: 'menu' }, btn(started ? 'Back to the grill' : 'Grab a seat', () => started ? map() : intro(0), 'big'), h('div', { class: 'row' }, btn('Upgrades', () => upgrades(title), 'sm alt'), btn('Settings', () => settings(title), 'sm alt'))));
-  hero = cv;
+  hero = cv; onTitle = true;
 }
 function map() {
   tune('menu'); live = false; shift = null; snd.setSizzle(0); const xs = [20, 50, 80, 80, 50, 20], step = app.clientHeight < 700 ? 102 : 128, n = D.LEVELS.length, now = nextLevel(), pos = i => [xs[i % 6], 44 + Math.floor(i / 3) * step + 0];
@@ -59,7 +61,7 @@ function todays(list, endless, i) {
   return h('div', { class: 'who' }, old.length ? h('div', { class: 'back-in' }, h('p', {}, 'In today'), old.map(id => h('span', {}, face(id), D.REGULARS[id].name))) : null, fresh.map(id => h('div', {}, A.icon(42, c => A.customer(c, id, 'happy')), h('p', {}, h('b', {}, 'Meet ' + D.REGULARS[id].name), D.REGULARS[id].about))));
 }
 function startShift(i) {
-  idx = i; const L = i === 'endless' ? D.ENDLESS : D.LEVELS[i]; snd.unlock(); learn = L.tutorial ? { step: 0 } : null;
+  idx = i; prize.begin(i); const L = i === 'endless' ? D.ENDLESS : D.LEVELS[i]; snd.unlock(); learn = L.tutorial ? { step: 0 } : null;
   shift = new Shift(L, save.upgrades, { emit }); if (learn) shift.freeze = true; live = true; paused = false; kit.start(shift); kit.live = true; kit.hint = null;
   const goal = $('#goal'); goal.hidden = !!L.endless; goal.querySelectorAll('canvas').forEach(c => c.remove()); if (!L.endless) L.goals.forEach(g => { const s = starIcon(true, 17); s.style.left = g / L.goals[2] * 97 + '%'; goal.append(s); });
   $('#lives').replaceChildren(...[0, 1, 2].map(() => starIcon(true, 25))); screen(''); shownScore = 0; updateHud(1);
@@ -71,6 +73,8 @@ function pause() {
 }
 function resume() { screen(''); paused = false; kit.live = true; last = performance.now(); }
 function results() {
+  // the server checks the score, then a button appears if it won
+  const me = shift; prize.finish(idx, me.score).then(w => { const a = w && shift === me && scr.querySelector('.real'); if (!a) return; const b = btn('You won! Choose your reward', () => prize.choose(), 'hot won'); b.style.fontSize = '25px'; a.before(b); a.classList.replace('hot', 'alt'); b.scrollIntoView({ block: 'nearest' }); });
   const s = shift, L = s.level, e = !!L.endless, first = e ? s.score > save.endless : s.score > (save.best[idx] || 0); save.coins += s.coins;
   if (e) { save.endless = Math.max(save.endless, s.score); store('endless'); } else { save.best[idx] = Math.max(save.best[idx] || 0, s.score); if (s.result) save.stars[idx] = Math.max(save.stars[idx] || 0, s.result); store('best', 'stars'); }
   store('coins'); live = false; kit.live = false; snd.setSizzle(0); tune('menu'); snd.play(e || s.result ? 'win' : 'lose');
@@ -78,6 +82,7 @@ function results() {
   const got = L.goals.filter(g => s.score >= g).length; let why = '';
   if (!e) { if (s.failed) why = `The fire went out. ${slips}.`; else if (!got) why = `You needed ${L.goals[0]} points for the first star.`; else if (s.result === 3) why = 'Flawless. Three stars, chef.'; else if (s.stars < got) why = `You lost ${3 - s.stars} star${s.stars < 2 ? 's' : ''}: ${slips}.`; else why = `${(L.goals[got] - s.score).toLocaleString('en-GB')} more points for the next star. Perfect cooking and quick serving raise your tips.`; } else why = `The fire went out: ${slips}.`;
   if (s.met.gary === 'served') why = e ? why + ` Garys survived: ${s.stats.gary}.` : `${why.split('. Perfect cooking')[0].replace(/\.$/, '')}. You survived Gary.`; else if (s.met.gary === 'lost') why += ' Gary was too much for you.';
+  why += prize.tooEarly(idx, s.score);
   // what they cooked most, linked to the real menu
   const feast = s.stats.feast, top = Object.entries(s.dishes).sort((a, b) => b[1] - a[1])[0], info = top && (D.GRILL[top[0]] || D.BUILT[top[0]]);
   const made = feast ? `You served ${D.FEASTS[feast].name}` : info ? `You served ${top[1]} ${top[1] === 1 ? (info.many.startsWith('bowls') ? info.many.replace('bowls', 'bowl') : info.name) : info.many}` : '';
@@ -163,5 +168,6 @@ addEventListener('pointerdown', () => snd.unlock(), { passive: true }); addEvent
 for (const t of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(t, e => e.preventDefault()); $('#kitchen').addEventListener('touchstart', e => e.preventDefault(), { passive: false });
 new ResizeObserver(() => { if (shift) { kit.resize(); if (live) kit.draw(0); } }).observe(app);
 applySettings(); title(); requestAnimationFrame(frame);
+prize.init(() => { if (onTitle) title(); });
 Promise.all(['20px "Bebas Neue"', '20px "DM Sans"', '700 20px "DM Sans"', '20px "Permanent Marker"'].map(f => document.fonts.load(f))).catch(() => {});
 if (new URLSearchParams(location.search).has('debug')) window.__fp = { kit, save, get shift() { return shift; }, startShift, map, intro, results, set speed(v) { speed = v; } };

@@ -3,6 +3,20 @@
 //  Prices are in pounds. Times are in seconds. See README.md.
 // ============================================================
 
+// IN-STORE REWARDS (only on play.firepitt.co.uk). The server reads this too, so a change here changes both.
+// target     points needed in one game
+// fromShift  the first shift that counts. Endless always counts. Earlier shifts can be farmed by cooking ahead
+// days       how long a code lasts
+// options    name and text on the card, `staff` is the instruction staff see. Keep the ids (meal, drink, side)
+export const REWARDS = {
+  target: 5000, fromShift: 6, days: 14,
+  options: {
+    meal: { name: 'Free meal upgrade', text: 'Feed the flame: a can or water and a regular side, free when you buy any main', staff: 'Free can or water and a £3.49 side. They must buy a main.', icon: 'burger' },
+    drink: { name: 'Free drink', text: 'Any canned soft drink or a water', staff: 'One can or water. No purchase needed.', icon: 'can' },
+    side: { name: 'Free side', text: 'House Fries, Seasoned Rice, Burnt Slaw, Magic Corn or Fresh Salad', staff: 'One £3.49 side. No purchase needed.', icon: 'fries' },
+  },
+};
+
 // Where the results screen sends hungry players. `menu` is used for dishes, `feasts` for feasts.
 const ORDER = 'https://firepitt.flipdish.menu/order';
 export const LINKS = { site: ORDER, menu: ORDER, feasts: ORDER };
