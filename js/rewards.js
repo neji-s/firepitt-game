@@ -8,17 +8,19 @@ const HERE = !/github\.io$/.test(location.hostname), KEY = 'firepitt_reward', $ 
 const asked = new URLSearchParams(location.search).has('test'), quick = () => asked && !!cfg && !cfg.live;
 let cfg = null, pass = null, starting = null, won = null, onChange = () => {};
 const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
-const keep = r => { try { r ? localStorage.setItem(KEY, JSON.stringify(r)) : localStorage.removeItem(KEY); } catch { /* private mode */ } onChange(); };
+// Redrawing the title screen would close an open card, so wait until it's closed
+let redraw = false; const changed = () => { if ($('#sheet')) redraw = true; else onChange(); };
+const keep = r => { if (JSON.stringify(r) === JSON.stringify(saved())) return; try { r ? localStorage.setItem(KEY, JSON.stringify(r)) : localStorage.removeItem(KEY); } catch { /* private mode */ } changed(); };
 async function call(path, data) {
   const r = await fetch(path, data ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) } : {}); const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong. Please try again'), { status: r.status }); return j;
 }
-export async function init(changed) {
-  onChange = changed; if (!HERE) return;
-  try { cfg = await call('/api/config'); onChange(); sync(); } catch { cfg = null; }
+export async function init(redrawTitle) {
+  onChange = redrawTitle; if (!HERE) return;
+  try { cfg = await call('/api/config'); changed(); sync(); } catch { cfg = null; }
 }
 // Picks up a redemption, or a card this phone has lost
-async function sync() { try { const j = await call('/api/reward'), old = saved(); if (j.reward) keep(j.reward); else if (old && old.test !== !j.live) keep(null); else if (old && old.test && !j.live) keep(null); } catch { /* offline: show the saved card */ } }
+async function sync() { try { const j = await call('/api/reward'), old = saved(); if (j.reward) { keep(j.reward); if (old && old.status !== j.reward.status && $('#sheet .reward')) show(); } else if (old && old.test !== !j.live) keep(null); else if (old && old.test && !j.live) keep(null); } catch { /* offline: show the saved card */ } }
 export const active = () => !!cfg;
 export const reward = () => HERE ? saved() : null;
 export const teaser = () => cfg && !saved() ? quick() ? 'Test link: score 500 on any shift to win' : `Score ${REWARDS.target.toLocaleString('en-GB')} on shift ${REWARDS.fromShift} or later to win a free drink, side or meal upgrade` : '';
@@ -36,8 +38,8 @@ export async function finish(idx, score) {
 
 // ---------- pop-ups ----------
 function el(tag, props = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k === 'class' ? e.className = v : k.startsWith('on') ? e[k] = v : v !== undefined && v !== false && e.setAttribute(k, v === true ? '' : v); e.append(...kids.flat(9).filter(k => k !== null && k !== undefined && k !== false && k !== '')); return e; }
-function sheet(...kids) { close(); const s = el('div', { id: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Reward' }, el('div', { class: 'card stack' }, kids)); $('#app').append(s); s.onclick = e => { if (e.target === s) close(); }; const f = s.querySelector('button'); if (f) f.focus({ preventScroll: true }); return s; }
-export function close() { const s = $('#sheet'); if (s) s.remove(); }
+function sheet(...kids) { const o = $('#sheet'); if (o) o.remove(); const s = el('div', { id: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Reward' }, el('div', { class: 'card stack' }, kids)); $('#app').append(s); s.onclick = e => { if (e.target === s) close(); }; const f = s.querySelector('button'); if (f) f.focus({ preventScroll: true }); return s; }
+export function close() { const s = $('#sheet'); if (s) s.remove(); if (redraw) { redraw = false; onChange(); } }
 const icon = (id, size) => A.icon(size, c => A.drawFood(c, id));
 const day = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Europe/London' });
 let turnstileReady = null;
